@@ -123,6 +123,8 @@ export function sandbox({ modules = 'fake', tools = false } = {}) {
   write(engine, FAKE_ENGINE, 0o755);
   write(path.join(fakeBin, 'claude'), FAKE_CLAUDE, 0o755);
   write(path.join(fakeBin, 'tmux'), '#!/bin/sh\necho "tmux 3.4"\n', 0o755);
+  // Never ask the real Tailscale of the machine running the tests: "not connected" unless a test sets FAKE_TAILSCALE_UP=1.
+  write(path.join(fakeBin, 'tailscale'), '#!/bin/sh\nif [ "$FAKE_TAILSCALE_UP" = 1 ]; then echo "TS-ADDR test-host linux -"; exit 0; fi\necho "Tailscale is stopped." >&2; exit 1\n', 0o755);
   const cli = path.join(app, 'cli', 'bin', '0to1.mjs');
   const env = {
     PATH: `${fakeBin}:${path.dirname(process.execPath)}:/usr/bin:/bin`,

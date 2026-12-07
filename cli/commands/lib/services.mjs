@@ -17,6 +17,8 @@ import path from 'node:path';
 import { readJson } from '../../lib/fsutil.mjs';
 import { log, color } from '../../lib/log.mjs';
 import { installedMode } from './svc.mjs';
+import { runImport, importDone } from './svc-import.mjs';
+import { runPacks, packsDone } from './svc-packs.mjs';
 import { CLAUDE_TOKEN, claudeAuth, claudeConnected } from './claude-auth.mjs';
 import { envSet, findModule, isEnabled, enableModule, disableModules, moduleCommand, moduleSetup, moduleExport, applyModules } from './apply.mjs';
 
@@ -349,6 +351,12 @@ export const SERVICES = [
   { id: 'claude', title: 'Claude account', step: 'claude', what: 'Your Claude account for every agent.',
     env: [{ name: CLAUDE_TOKEN, secret: true, what: 'token from "claude setup-token"' }],
     detect: (ctx) => claudeConnected(ctx), run: claude },
+  { id: 'import', title: 'Your Claude Code setup', step: 'import', what: 'Bring in your skills, agents, plugins, MCP servers, memories and past chats.',
+    env: [{ name: 'MC_IMPORT', what: '"local" = this machine, "laptop" = copy from the laptop bridge; imports with safe defaults' }],
+    detect: (ctx) => importDone(ctx), run: runImport },
+  { id: 'packs', title: 'Skill packs', step: 'packs', what: 'Community skill packs and extra MCP servers, from their official sources.',
+    env: [{ name: 'MC_PACKS', what: 'comma list of pack ids to install (see: 0to1 packs list)' }],
+    detect: (ctx) => packsDone(ctx), run: runPacks },
   { id: 'tavily', title: 'Tavily web search', step: 'search', what: 'Agents can search the web. Free plan: 1,000 searches a month.',
     env: [{ name: 'TAVILY_API_KEY', secret: true, what: 'Tavily API key' }],
     detect: (ctx) => ctx.secrets.has('TAVILY_API_KEY'),
@@ -367,7 +375,7 @@ export const SERVICES = [
   { id: 'laptop', title: 'Laptop bridge', step: 'laptop', what: 'Handoff files land on your laptop, and agents can use a browser you can watch.',
     env: [{ name: 'MC_LAPTOP_HOST', what: 'laptop host name or address' }, { name: 'MC_LAPTOP_USER', what: 'user name on the laptop' }, { name: 'MC_LAPTOP_HANDOFF_DIR', what: 'handoff folder on the laptop' }],
     detect: (ctx) => !!ctx.get('laptop.host') && isEnabled(ctx, 'bridge'), run: laptop },
-  { id: 'tailscale', title: 'Tailscale', step: 'laptop', primary: false, what: 'A private network between this machine and your laptop. You install it yourself; this command shows the steps.',
+  { id: 'tailscale', title: 'Tailscale', step: 'remote', what: 'A private network between this machine and your laptop. You install it yourself; this command shows the steps.',
     env: [], detect: (ctx) => tailscaleUp(ctx), run: tailscale },
   { id: 'openrouter', title: 'OpenRouter', step: 'providers', what: 'Many more models through one key.',
     env: [{ name: 'OPENROUTER_API_KEY', secret: true, what: 'OpenRouter API key' }],
@@ -402,5 +410,7 @@ export function envReady(svc, { inSetup = false } = {}) {
   if (svc.id === 'laptop') return envSet('MC_LAPTOP_HOST') || envSet('MC_CFG_LAPTOP_HOST');
   if (svc.id === 'tailscale' || svc.id === 'video') return !inSetup;
   if (svc.id === 'obscura') return envSet('MC_OBSCURA');
+  if (svc.id === 'import') return envSet('MC_IMPORT');
+  if (svc.id === 'packs') return envSet('MC_PACKS');
   return svc.env.some((e) => e.secret && envSet(e.name));
 }

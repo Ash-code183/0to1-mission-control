@@ -1,4 +1,4 @@
-// The step engine of `0to1 setup` (12 steps, resume, skip, --only, --status, --plan) and `0to1 connect`.
+// The step engine of `0to1 setup` (15 steps, resume, skip, --only, --status, --plan) and `0to1 connect`.
 // Everything runs against a throwaway home and a throwaway HOME. No network, no real service, no proxy.
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
@@ -15,8 +15,8 @@ const realMcHome = path.join(REAL_HOME, '.0to1');
 let realBefore;
 before(() => { realBefore = snapshot(realMcHome); });
 
-const STEP_IDS = ['machine', 'basics', 'claude', 'autonomy', 'features', 'search', 'cheap-models', 'telegram', 'laptop', 'providers', 'autostart', 'finish'];
-const OPTIONAL = ['search', 'cheap-models', 'telegram', 'laptop', 'providers', 'autostart'];
+const STEP_IDS = ['machine', 'basics', 'claude', 'autonomy', 'features', 'import', 'search', 'packs', 'cheap-models', 'telegram', 'laptop', 'remote', 'providers', 'autostart', 'finish'];
+const OPTIONAL = ['import', 'search', 'packs', 'cheap-models', 'telegram', 'laptop', 'remote', 'providers', 'autostart'];
 const REQUIRED = STEP_IDS.filter((id) => !OPTIONAL.includes(id));
 const read = (f) => fs.readFileSync(f, 'utf8');
 const readJson = (f) => JSON.parse(read(f));
@@ -81,18 +81,18 @@ const fakeCalls = (home) => {
 };
 
 // ── the step list is a contract ───────────────────────────────────────────────
-test('steps: 12 steps in the order and with the ids of the onboarding spec', () => {
+test('steps: 15 steps in the order and with the ids of the onboarding spec', () => {
   assert.deepEqual(STEPS.map((s) => s.id), STEP_IDS);
   assert.deepEqual(STEPS.filter((s) => !s.required).map((s) => s.id), OPTIONAL);
   for (const s of STEPS.filter((x) => !x.required)) {
     assert.ok(s.value && s.cost && s.explain?.length, `optional step ${s.id} has a value line, a cost line and an explanation`);
     assert.match(s.cost, /^Cost: /);
   }
-  assert.equal(findStep('6').id, 'search');
+  assert.equal(findStep('7').id, 'search');
   assert.equal(findStep('cheap-models').id, 'cheap-models');
-  assert.equal(findStep('13'), null);
+  assert.equal(findStep('16'), null);
   assert.equal(findStep('nope'), null);
-  assert.deepEqual(SERVICES.map((s) => s.id), ['claude', 'tavily', 'exa', 'venice', 'telegram', 'laptop', 'tailscale', 'openrouter', 'cursor', 'obscura', 'video', 'autostart']);
+  assert.deepEqual(SERVICES.map((s) => s.id), ['claude', 'import', 'packs', 'tavily', 'exa', 'venice', 'telegram', 'laptop', 'tailscale', 'openrouter', 'cursor', 'obscura', 'video', 'autostart']);
   assert.equal(findService('cheaptokens').id, 'venice');
   assert.equal(findService('nope'), null);
 });
@@ -127,7 +127,7 @@ test('setup --status / --plan on a machine with no install: valid JSON, nothing 
   assert.equal(byId(rep).machine.status, 'pending');
   const plan = sb.run(['setup', '--plan', '--json']);
   assert.equal(plan.code, 0, plan.all);
-  assert.equal(JSON.parse(plan.out).steps.length, 12);
+  assert.equal(JSON.parse(plan.out).steps.length, 15);
   assert.equal(fs.existsSync(sb.home), false, '--status and --plan create nothing');
   assert.match(sb.run(['setup', '--status']).out, /Check this machine\s+to do\s+0to1 setup --only machine/);
 });
@@ -138,9 +138,9 @@ test('setup --yes with no optional values: required steps done, optional steps s
   const r = sb.run(['setup', '--yes'], { env: { MC_ENGINE_BIN: sb.engine, MC_LINK_CLAUDE: '0', CLAUDE_CODE_OAUTH_TOKEN: SECRETS.CLAUDE_CODE_OAUTH_TOKEN } });
   assert.equal(r.code, 0, r.all);
 
-  await t.test('numbered headers for all 12 steps', () => {
-    for (let n = 1; n <= 12; n++) assert.match(r.out, new RegExp(`Step ${n} of 12 · `), `header of step ${n}`);
-    assert.match(r.out, /Step 7 of 12 · Private and cheap models \(optional\) · skipped\. Finish it later: 0to1 connect cheaptokens/);
+  await t.test('numbered headers for all 15 steps', () => {
+    for (let n = 1; n <= 15; n++) assert.match(r.out, new RegExp(`Step ${n} of 15 · `), `header of step ${n}`);
+    assert.match(r.out, /Step 9 of 15 · Private and cheap models \(optional\) · skipped\. Finish it later: 0to1 connect cheaptokens/);
     assert.match(r.out, /Your checklist/);
     assert.match(r.out, /Your first chat/);
     assert.match(r.out, /Your first task/);
@@ -160,7 +160,7 @@ test('setup --yes with no optional values: required steps done, optional steps s
     assert.deepEqual(Object.keys(rep).sort(), ['complete', 'counts', 'home', 'steps']);
     assert.equal(rep.home, sb.home);
     assert.equal(rep.complete, true);
-    assert.deepEqual(rep.counts, { done: 6, skipped: 6, pending: 0, 'not-needed': 0 });
+    assert.deepEqual(rep.counts, { done: 6, skipped: 9, pending: 0, 'not-needed': 0 });
     for (const s of rep.steps) {
       assert.deepEqual(Object.keys(s).sort(), ['at', 'command', 'commands', 'id', 'n', 'required', 'status', 'title']);
       assert.equal(s.n, STEP_IDS.indexOf(s.id) + 1);
@@ -183,7 +183,7 @@ test('setup --yes with no optional values: required steps done, optional steps s
     assert.equal(snapshot(sb.home), before, '--plan changes nothing');
     assert.deepEqual(Object.keys(plan).sort(), ['complete', 'home', 'machine', 'secretRule', 'steps', 'total', 'unattended', 'version']);
     assert.equal(plan.version, 1);
-    assert.equal(plan.total, 12);
+    assert.equal(plan.total, 15);
     assert.equal(plan.machine, 'server');
     assert.equal(plan.unattended, '0to1 setup --yes');
     assert.match(plan.secretRule, /never go on the command line/);
@@ -212,12 +212,12 @@ test('setup --yes with no optional values: required steps done, optional steps s
     const again = sb.run(['setup', '--yes'], { env: { MC_ENGINE_BIN: sb.engine } });
     assert.equal(again.code, 0, again.all);
     for (const [n, title] of [[1, 'Check this machine'], [2, 'Basic settings'], [3, 'Claude account'], [4, 'Agent autonomy'], [5, 'Features']]) {
-      assert.match(again.out, new RegExp(`✓ Step ${n} of 12 · ${title} · done`));
+      assert.match(again.out, new RegExp(`✓ Step ${n} of 15 · ${title} · done`));
     }
     assert.doesNotMatch(again.out, /git: \/|tmux: \//, 'a done machine step does not list every program again');
-    assert.match(again.out, /Step 6 of 12 · Web search and browsing \(optional\) · skipped/);
+    assert.match(again.out, /Step 7 of 15 · Web search and browsing \(optional\) · skipped/);
     const rep = JSON.parse(sb.run(['setup', '--status', '--json']).out);
-    assert.deepEqual(rep.counts, { done: 6, skipped: 6, pending: 0, 'not-needed': 0 });
+    assert.deepEqual(rep.counts, { done: 6, skipped: 9, pending: 0, 'not-needed': 0 });
   });
 
   await t.test('a value on a later unattended run finishes its step', () => {
@@ -235,14 +235,14 @@ test('setup --only: runs one step; unknown step is refused; an option that could
   const cfgBefore = readJson(path.join(sb.home, 'config.json'));
   const one = sb.run(['setup', '--only', 'basics', '--yes'], { env: { MC_OWNER_NAME: 'New Name' } });
   assert.equal(one.code, 0, one.all);
-  assert.match(one.out, /Step 2 of 12 · Basic settings/);
-  assert.doesNotMatch(one.out, /Step 1 of 12|Step 3 of 12|Step 12 of 12/);
+  assert.match(one.out, /Step 2 of 15 · Basic settings/);
+  assert.doesNotMatch(one.out, /Step 1 of 15|Step 3 of 15|Step 15 of 15/);
   assert.equal(readJson(path.join(sb.home, 'config.json')).owner.name, 'New Name');
   assert.deepEqual(readJson(path.join(sb.home, 'config.json')).modules, cfgBefore.modules);
 
-  const byNumber = sb.run(['setup', '--only', '10', '--yes'], { env: { CURSOR_API_KEY: SECRETS.CURSOR_API_KEY } });
+  const byNumber = sb.run(['setup', '--only', '13', '--yes'], { env: { CURSOR_API_KEY: SECRETS.CURSOR_API_KEY } });
   assert.equal(byNumber.code, 0, byNumber.all);
-  assert.match(byNumber.out, /Step 10 of 12 · More models/);
+  assert.match(byNumber.out, /Step 13 of 15 · More models/);
   assert.match(read(path.join(sb.home, 'secrets', 'core.env')), /^CURSOR_API_KEY=/m);
   assert.equal(readJson(path.join(sb.home, 'state', 'setup.json')).steps.providers.status, 'done');
   noSecrets(byNumber.all, '--only output');
@@ -266,8 +266,8 @@ test('an install from before the step engine: required steps count as done', () 
   assert.equal(stepStatus(ctx, state, findStep('search')).status, 'skipped');
   ctx.secrets.set('tools', 'TAVILY_API_KEY', 'x-fake-value');
   assert.equal(stepStatus(ctx, state, findStep('search')).status, 'done', 'a key stored by any command finishes the step');
-  assert.equal(statusReport(ctx, state).steps.length, 12);
-  assert.equal(planReport(ctx, state).steps[5].needs.secrets[0].present, true);
+  assert.equal(statusReport(ctx, state).steps.length, 15);
+  assert.equal(planReport(ctx, state).steps.find((x) => x.id === 'search').needs.secrets[0].present, true);
 });
 
 // ── connect: routing through the CLI, with fake modules ───────────────────────
@@ -282,7 +282,7 @@ test('connect: list, --skip, refusals, and --from-env routing to each module', a
   await t.test('list: every service with a status; --json shape', () => {
     const text = sb.run(['connect']);
     assert.equal(text.code, 0, text.all);
-    for (const id of ['claude', 'tavily', 'exa', 'venice (cheaptokens)', 'telegram', 'laptop', 'tailscale', 'openrouter', 'cursor', 'obscura', 'video', 'autostart']) assert.ok(text.out.includes(`\n${id} `), `list has ${id}`);
+    for (const id of ['claude', 'import', 'packs', 'tavily', 'exa', 'venice (cheaptokens)', 'telegram', 'laptop', 'tailscale', 'openrouter', 'cursor', 'obscura', 'video', 'autostart']) assert.ok(text.out.includes(`\n${id} `), `list has ${id}`);
     const l = list();
     assert.deepEqual(Object.keys(l.venice).sort(), ['aliases', 'command', 'env', 'id', 'status', 'step', 'title', 'what']);
     assert.deepEqual(l.venice.aliases, ['cheaptokens']);
@@ -302,7 +302,7 @@ test('connect: list, --skip, refusals, and --from-env routing to each module', a
     assert.equal(b.code, 2);
     const c = sb.run(['connect', SECRETS.TAVILY_API_KEY]);
     assert.equal(c.code, 2);
-    assert.match(c.err, /Unknown service\. Services: claude, tavily/);
+    assert.match(c.err, /Unknown service\. Services: claude, import, packs, tavily/);
     noSecrets(a.all + b.all + c.all, 'a refusal');
     assert.doesNotMatch(read(path.join(sb.home, 'secrets', 'tools.env')), /TAVILY_API_KEY/);
   });
@@ -481,9 +481,11 @@ test('interactive setup: Enter / s / ? per optional step, then resume, --reconfi
   const deps = { installService: async () => { installs.push('install'); return 0; } };
   const state = () => readJson(path.join(sb.home, 'state', 'setup.json'));
 
-  // step choices in order: search = Enter, cheap-models = s, telegram = ? then s, laptop = s, providers = Enter, autostart = Enter
+  // step choices in order (a server): import = s, search = Enter, packs = s, cheap-models = s,
+  // telegram = ? then s, laptop = s, remote = s, providers = Enter, autostart = Enter
   const first = scriptedCtx(sb, [
-    [/Enter = set up now/, ['', 's', '?', 's', 's', '', '']],
+    [/Enter = set up now/, ['s', '', 's', 's', '?', 's', 's', 's', '', '']],
+    [/Install Obscura now/, false],   // never download in a unit test
     [/laptop or a server/, 'server'],
     [/Your name/, 'Ada'],
     [/Claude token/, SECRETS.CLAUDE_CODE_OAUTH_TOKEN],
@@ -495,10 +497,10 @@ test('interactive setup: Enter / s / ? per optional step, then resume, --reconfi
 
   await t.test('first run: every step has a header; optional steps show value and cost before the choice', () => {
     assert.equal(run1.code, 0, run1.out);
-    for (let n = 1; n <= 12; n++) assert.match(run1.out, new RegExp(`Step ${n} of 12 · `));
-    assert.match(run1.out, /Step 6 of 12 · Web search and browsing \(optional\)\n {2}Agents can search the web.*\n {2}Cost: /);
-    assert.match(run1.out, /Step 7 of 12 · Private and cheap models \(optional\)\n.*\n.*cheaptokens\.ai.*00:00 UTC/);
-    assert.equal(first.asked.filter((a) => /Enter = set up now · s = skip for now · \? = what is this/.test(a.label)).length, 7, 'six steps, and "?" asks once more');
+    for (let n = 1; n <= 15; n++) assert.match(run1.out, new RegExp(`Step ${n} of 15 · `));
+    assert.match(run1.out, /Step 7 of 15 · Web search and browsing \(optional\)\n {2}Agents can search the web.*\n {2}Cost: /);
+    assert.match(run1.out, /Step 9 of 15 · Private and cheap models \(optional\)\n.*\n.*cheaptokens\.ai.*00:00 UTC/);
+    assert.equal(first.asked.filter((a) => /Enter = set up now · s = skip for now · \? = what is this/.test(a.label)).length, 10, 'nine steps, and "?" asks once more');
     assert.match(run1.out, /You make a bot with @BotFather/, '"?" prints the explanation');
     assert.match(run1.out, /Skipped for now\. Finish it later: 0to1 connect telegram/);
     assert.match(run1.out, /Skipped for now\. Finish it later: 0to1 connect cheaptokens/);
@@ -509,7 +511,7 @@ test('interactive setup: Enter / s / ? per optional step, then resume, --reconfi
   await t.test('first run: state, stored values, hidden prompts, boot service through the injected installer only', () => {
     const st = state().steps;
     for (const id of REQUIRED) assert.equal(st[id].status, 'done', id);
-    assert.deepEqual(OPTIONAL.map((id) => st[id].status), ['done', 'skipped', 'skipped', 'skipped', 'done', 'done']);
+    assert.deepEqual(OPTIONAL.map((id) => st[id].status), ['skipped', 'done', 'skipped', 'skipped', 'skipped', 'skipped', 'skipped', 'done', 'done']);
     assert.deepEqual(installs, ['install']);
     const cfg = readJson(path.join(sb.home, 'config.json'));
     assert.equal(cfg.owner.name, 'Ada');
@@ -524,20 +526,20 @@ test('interactive setup: Enter / s / ? per optional step, then resume, --reconfi
   });
 
   await t.test('second run resumes: done steps in one line; only the skipped steps are offered again', async () => {
-    const second = scriptedCtx(sb, [[/Enter = set up now/, ['s', 's', 's']]]);
+    const second = scriptedCtx(sb, [[/Enter = set up now/, ['s', 's', 's', 's', 's', 's']]]);
     const run2 = await capture(() => setupCmd.run(['--engine-bin', sb.engine], second.ctx, deps));
     assert.equal(run2.code, 0, run2.out);
-    for (const [n, title] of [[2, 'Basic settings'], [3, 'Claude account'], [4, 'Agent autonomy'], [5, 'Features'], [6, 'Web search and browsing \\(optional\\)'], [10, 'More models \\(optional\\)'], [11, 'Start on boot \\(optional\\)']]) {
-      assert.match(run2.out, new RegExp(`✓ Step ${n} of 12 · ${title} · done`));
+    for (const [n, title] of [[2, 'Basic settings'], [3, 'Claude account'], [4, 'Agent autonomy'], [5, 'Features'], [7, 'Web search and browsing \\(optional\\)'], [13, 'More models \\(optional\\)'], [14, 'Start on boot \\(optional\\)']]) {
+      assert.match(run2.out, new RegExp(`✓ Step ${n} of 15 · ${title} · done`));
     }
-    assert.deepEqual(second.asked.map((a) => a.label.trim()), Array(3).fill('Enter = set up now · s = skip for now · ? = what is this'), 'nothing else is asked');
+    assert.deepEqual(second.asked.map((a) => a.label.trim()), Array(6).fill('Enter = set up now · s = skip for now · ? = what is this'), 'nothing else is asked');
     assert.deepEqual(installs, ['install'], 'the boot service is not installed twice');
-    assert.deepEqual(OPTIONAL.map((id) => state().steps[id].status), ['done', 'skipped', 'skipped', 'skipped', 'done', 'done']);
+    assert.deepEqual(OPTIONAL.map((id) => state().steps[id].status), ['skipped', 'done', 'skipped', 'skipped', 'skipped', 'skipped', 'skipped', 'done', 'done']);
   });
 
   await t.test('a skipped step can be finished on a later run: Enter sets it up', async () => {
     const third = scriptedCtx(sb, [
-      [/Enter = set up now/, ['s', '', 's']],
+      [/Enter = set up now/, ['s', 's', 's', '', 's', 's']],   // import, packs, cheap-models, telegram = Enter, laptop, remote
       [/Telegram bot token/, SECRETS.TELEGRAM_BOT_TOKEN], [/telegram\.ownerId/, '12345678'], [/telegram\.groupId/, '-1001234567'],
       [/Send a test message/, true],
     ]);
@@ -553,18 +555,18 @@ test('interactive setup: Enter / s / ? per optional step, then resume, --reconfi
   });
 
   await t.test('--reconfigure asks the basics again; --only runs one step', async () => {
-    const again = scriptedCtx(sb, [[/Enter = set up now/, ['s', 's', 's', 's', 's', 's']], [/Your name/, 'Grace']]);
+    const again = scriptedCtx(sb, [[/Enter = set up now/, Array(9).fill('s')], [/Your name/, 'Grace']]);
     const run4 = await capture(() => setupCmd.run(['--reconfigure', '--engine-bin', sb.engine], again.ctx, deps));
     assert.equal(run4.code, 0, run4.out);
     assert.ok(again.asked.some((a) => /Your name/.test(a.label)));
     assert.equal(readJson(path.join(sb.home, 'config.json')).owner.name, 'Grace');
     assert.equal(state().steps.search.status, 'done', 's on a done step keeps it done');
 
-    const only = scriptedCtx(sb, [[/Enter = set up now/, ['']], [/EXA_API_KEY/, SECRETS.EXA_API_KEY]]);
+    const only = scriptedCtx(sb, [[/Enter = set up now/, ['']], [/EXA_API_KEY/, SECRETS.EXA_API_KEY], [/Install Obscura now/, false]]);
     const run5 = await capture(() => setupCmd.run(['--only', 'search'], only.ctx, deps));
     assert.equal(run5.code, 0, run5.out);
-    assert.match(run5.out, /Step 6 of 12/);
-    assert.doesNotMatch(run5.out, /Step 5 of 12|Step 7 of 12|Step 12 of 12/);
+    assert.match(run5.out, /Step 7 of 15/);
+    assert.doesNotMatch(run5.out, /Step 5 of 15|Step 9 of 15|Step 15 of 15/);
     assert.match(read(path.join(sb.home, 'secrets', 'tools.env')), /^EXA_API_KEY=/m);
     noSecrets(run4.out + run5.out, 'interactive setup output');
   });
@@ -582,7 +584,7 @@ test('unattended setup with every value in env: steps done through the same modu
   const run = await capture(() => setupCmd.run(['--yes', '--engine-bin', sb.engine], ctx, { installService: async () => { installs.push(1); return 0; }, sendTelegram: async () => { sent.push(1); return { ok: true }; } }));
   assert.equal(run.code, 0, run.out);
   const st = readJson(path.join(sb.home, 'state', 'setup.json')).steps;
-  assert.deepEqual(OPTIONAL.map((id) => st[id].status), ['skipped', 'done', 'done', 'done', 'done', 'done']);
+  assert.deepEqual(OPTIONAL.map((id) => st[id].status), ['skipped', 'skipped', 'skipped', 'done', 'done', 'done', 'skipped', 'done', 'done']);
   const calls = fakeCalls(sb.home);
   assert.deepEqual(calls.filter((c) => c.cmd === 'keys').map((c) => c.argv), [['add', '--daily', '--no-restart'], ['add', '--no-restart']]);
   assert.equal(calls.filter((c) => c.cmd === 'keys')[1].paidFromVeniceEnv, true);
@@ -673,11 +675,11 @@ test('connect venice against the real private module: a daily key that expires a
   assert.ok(Date.parse(slot.expires) > Date.now() && Date.parse(slot.expires) - Date.now() <= 24 * 3600 * 1000);
   assert.equal(readJson(path.join(home, 'state', 'setup.json')).steps['cheap-models'].status, 'done');
   assert.deepEqual(ups, [], '--no-start');
-  assert.equal(statusReport(ctx).steps[6].status, 'done');
+  assert.equal(statusReport(ctx).steps.find((x) => x.id === 'cheap-models').status, 'done');
   noSecrets(r.out, 'connect venice output');
   noSecrets(read(path.join(home, 'private', 'pools.json')), 'pools.json');
   noSecrets(JSON.stringify(planReport(ctx)), 'the plan');
-  assert.equal(planReport(ctx).steps[6].needs.secrets[0].present, true, 'the plan sees the daily key by name');
+  assert.equal(planReport(ctx).steps.find((x) => x.id === 'cheap-models').needs.secrets[0].present, true, 'the plan sees the daily key by name');
 });
 
 test('the real home was not touched', () => {

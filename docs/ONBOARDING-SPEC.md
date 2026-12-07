@@ -21,19 +21,20 @@ State: `<home>/state/setup.json` → `{ steps: { <id>: { status: 'done'|'skipped
 | # | id | Required | Content |
 |---|---|---|---|
 | 1 | `machine` | yes | Prerequisites check with install hints (node ≥ 22.13, git, tmux, claude; optional docker/uv, python3). |
-| 2 | `basics` | yes | Laptop or server; your name; timezone; dashboard address (127.0.0.1 default, warn on 0.0.0.0). |
-| 3 | `claude` | yes | Claude account: laptop → already logged in (`claude` works) or run `claude` to log in; server → `claude setup-token`, paste token hidden. |
+| 2 | `basics` | yes | **Where it runs: this laptop, or a server (VPS)**; your name; timezone; dashboard address (127.0.0.1 default, warn on 0.0.0.0). From a laptop, `0to1 deploy <user@host>` installs onto a VPS over SSH. |
+| 3 | `claude` | yes | Claude account: laptop → already logged in or run `claude`; server → `claude setup-token`, paste token hidden. |
 | 4 | `autonomy` | yes | Let agents act without per-action approval (default yes; link docs/SECURITY.md). |
 | 5 | `features` | yes | Pick modules (recommended preselected), one line each. |
-| 6 | `search` | optional | Web search for agents: Tavily key (free tier), Exa key. Skip = agents have no web search MCP. |
-| 7 | `cheap-models` | optional | Private / cheap models: Venice daily keys (cheaptokens) and/or Venice paid key, or your own OpenAI-compatible endpoint. Starts the private proxy. |
-| 8 | `telegram` | optional | Phone control: create bot with @BotFather, token (hidden), your user ID, forum group ID; test message. |
-| 9 | `laptop` | optional | Laptop bridge + handoff folder sync (`~/Desktop/0to1` on the laptop); optional Tailscale for a server. |
-| 10 | `providers` | optional | More models: OpenRouter key, Cursor key. |
-| 11 | `autostart` | optional | Start on boot (systemd / launchd). |
-| 12 | `finish` | yes | Doctor, the checklist, dashboard URL, "your first chat" and "your first task" suggestions. |
-
-Every optional step prints one line of value first ("Agents can search the web. Free tier: 1,000 searches a month.") and the cost if any.
+| 6 | `import` | optional | **Your Claude Code setup**: inventory of ~/.claude (skills, agents, rules, CLAUDE.md, plugins, MCP servers) and the Claude Desktop app's MCP servers; on a server, copy them from the laptop; add chosen skills/MCP to private mode and agents to the role menu; fold project memories into shared memory; continue past conversations as dashboard chats. `0to1 import` / `0to1 connect import`. |
+| 7 | `search` | optional | Web search and browsing: Tavily, Exa, Obscura. |
+| 8 | `packs` | optional | **Skill packs**: community packs from their official sources (Claude Code plugin marketplaces or git repos), plus optional MCP servers. `0to1 packs list|add|remove|update`. |
+| 9 | `cheap-models` | optional | Private / cheap models: Venice daily keys (cheaptokens) and/or paid key, or own endpoint. |
+| 10 | `telegram` | optional | Phone control. |
+| 11 | `laptop` | optional (server only) | Laptop bridge + handoff folder sync. |
+| 12 | `remote` | optional (server only) | **Remote access with Tailscale**: guided install (consent; sudo once), `tailscale up`, `tailscale serve` for the dashboard on the tailnet (HTTPS); never Funnel/public. SSH-tunnel fallback documented. |
+| 13 | `providers` | optional | OpenRouter, Cursor. |
+| 14 | `autostart` | optional | Start on boot (systemd / launchd). |
+| 15 | `finish` | yes | Doctor, checklist, dashboard URL, first chat / task suggestions. |
 
 ## Agent-driven setup rules (AGENTS.md + the `mission-control-setup` skill)
 - An agent installs and configures with `0to1 setup --plan --json`, then `0to1 setup --yes` with non-secret

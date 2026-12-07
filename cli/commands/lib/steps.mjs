@@ -1,4 +1,4 @@
-// The 12 steps of `0to1 setup`: what each one is, its state, and the two reports.
+// The steps of `0to1 setup`: what each one is, its state, and the two reports.
 //
 // State file: <home>/state/setup.json
 //   { steps:    { <id>: { status: 'done' | 'skipped' | 'pending', at: <ISO time> } },
@@ -73,6 +73,15 @@ export const STEPS = [
     needs: { config: [CFG('agents.autonomous', 'MC_AUTONOMOUS')] } },
   { id: 'features', title: 'Features', required: true,
     needs: { config: [CFG('modules.enabled', 'MC_MODULES')] } },
+  { id: 'import', title: 'Your Claude Code setup', required: false, services: ['import'], detect: anyConnected('import'),
+    value: 'Bring in what you already use: skills, agents, plugins, MCP servers, memories and past chats.',
+    cost: 'Cost: free. Nothing leaves this machine except a copy from your own laptop, if you choose it.',
+    explain: [
+      'On the same machine, dashboard agents already use your ~/.claude (skills, agents, plugins, MCP servers, CLAUDE.md).',
+      'This step shows that list, and lets you add your skills and MCP servers to private mode and your agents to the role menu.',
+      'On a server it can copy your setup from your laptop. It can also fold your project memories into shared memory and continue past chats in the dashboard.',
+    ],
+    needs: { config: [CFG('import.source', 'MC_IMPORT')] } },
   { id: 'search', title: 'Web search and browsing', required: false, services: ['tavily', 'exa', 'obscura'], detect: anyConnected('tavily', 'exa', 'obscura'),
     value: 'Agents can search the web (Tavily: free plan, 1,000 searches a month) and read pages fast (Obscura: free).',
     cost: 'Cost: free to start (Tavily). Exa is a second, optional search with its own prices.',
@@ -82,6 +91,15 @@ export const STEPS = [
       'If you skip this, agents have no web search tool. Docs lookup and the browser still work.',
     ],
     needs: { secrets: [SEC('TAVILY_API_KEY', 'tools', 'Tavily key: https://app.tavily.com'), SEC('EXA_API_KEY', 'tools', 'Exa key: https://dashboard.exa.ai/api-keys')], bins: [BIN('npx')] } },
+  { id: 'packs', title: 'Skill packs', required: false, services: ['packs'], detect: anyConnected('packs'),
+    value: 'Add community skill packs (planning, reviews, frontend design, SEO …) from their official sources.',
+    cost: 'Cost: free (open source). Each pack is installed from its own repository or plugin marketplace.',
+    explain: [
+      'Skill packs teach agents new ways of working. They come from other authors, with their own licenses.',
+      'Mission Control installs them from their official sources and does not copy them into this app.',
+      'If you skip this, agents still have the skills that ship with Mission Control.',
+    ],
+    needs: { config: [CFG('packs.enabled', 'MC_PACKS')] } },
   { id: 'cheap-models', title: 'Private and cheap models', required: false, services: ['venice'], detect: anyConnected('venice'),
     value: 'Run chats on private models with your own key. Nothing from these chats goes to your Claude account.',
     cost: 'Cost: you pay the key provider. Daily keys from cheaptokens.ai are discounted and stop at 00:00 UTC. A paid Venice key does not expire.',
@@ -112,7 +130,7 @@ export const STEPS = [
       config: [CFG('telegram.ownerId', 'MC_TELEGRAM_OWNER_ID', { required: true }), CFG('telegram.groupId', 'MC_TELEGRAM_GROUP_ID', { required: true })],
       bins: [BIN('npm')],
     } },
-  { id: 'laptop', title: 'Laptop bridge', required: false, services: ['laptop', 'tailscale'], detect: anyConnected('laptop'),
+  { id: 'laptop', title: 'Laptop bridge', required: false, services: ['laptop'], detect: anyConnected('laptop'),
     notNeeded: (ctx) => kindOf(ctx) === 'laptop', notNeededText: 'this machine is the laptop',
     value: 'Handoff files land in ~/Desktop/0to1 on your laptop, and agents can use a browser you can watch.',
     cost: 'Cost: free. It needs SSH from this machine to the laptop. Tailscale (free personal plan) is the easy way.',
@@ -122,6 +140,16 @@ export const STEPS = [
       'If you skip this, you read handoff notes in the dashboard.',
     ],
     needs: { config: [CFG('laptop.host', 'MC_LAPTOP_HOST', { required: true }), CFG('laptop.user', 'MC_LAPTOP_USER'), CFG('laptop.handoffDir', 'MC_LAPTOP_HANDOFF_DIR')], bins: [BIN('ssh'), BIN('rsync'), BIN('tar'), BIN('tailscale', false)] } },
+  { id: 'remote', title: 'Remote access (Tailscale)', required: false, services: ['tailscale'], detect: anyConnected('tailscale'),
+    notNeeded: (ctx) => kindOf(ctx) === 'laptop', notNeededText: 'this machine is a laptop',
+    value: 'Open the dashboard from your laptop or phone over a private network. The port is never public.',
+    cost: 'Cost: free (Tailscale personal plan). It needs sudo once to install.',
+    explain: [
+      'Tailscale makes a private network between your devices. "tailscale serve" puts the dashboard on it with HTTPS.',
+      'Without it, use an SSH tunnel: ssh -L 7777:127.0.0.1:7777 <server>, then open http://127.0.0.1:7777',
+      'Never open the dashboard port to the internet: the dashboard can start shells.',
+    ],
+    needs: { bins: [BIN('tailscale', false)] } },
   { id: 'providers', title: 'More models', required: false, services: ['openrouter', 'cursor'], detect: anyConnected('openrouter', 'cursor'),
     value: 'Pick other models per chat or task: OpenRouter (many models, one key) and Cursor (second-model reviews).',
     cost: 'Cost: you pay each provider for what you use.',
