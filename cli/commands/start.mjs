@@ -1,3 +1,4 @@
+import path from 'node:path';
 import net from 'node:net';
 import os from 'node:os';
 import fs from 'node:fs';
@@ -17,10 +18,12 @@ import { engineTmuxSocket } from '../lib/engine.mjs';
 export function brandTmux(ctx) {
   try {
     const sock = engineTmuxSocket(ctx.paths);
-    const set = (k, v) => ctx.sh('tmux', ['-S', sock, 'set-option', '-g', k, v], { timeout: 5000 });
-    set('status-left', ' Mission Control ');
-    set('status-left-length', '20');
-    set('set-titles-string', 'Mission Control: #W');
+    fs.mkdirSync(path.dirname(sock), { recursive: true, mode: 0o700 });
+    // One tmux call: start the server if it is not up yet and keep it alive while empty (the engine
+    // does the same at boot), so the options are there for every agent terminal it opens later.
+    ctx.sh('tmux', ['-S', sock, 'start-server', ';', 'set-option', '-g', 'exit-empty', 'off',
+      ';', 'set-option', '-g', 'status-left', ' Mission Control ', ';', 'set-option', '-g', 'status-left-length', '20',
+      ';', 'set-option', '-g', 'set-titles-string', 'Mission Control: #W'], { timeout: 5000 });
   } catch { /* cosmetic */ }
 }
 import { ENGINE_ID, running, startBackground, stopProc, serviceDefs, serviceEnv, pidFile, logFile } from './lib/proc.mjs';
@@ -155,7 +158,7 @@ export async function startAll(ctx) {
     }
     log.ok(`Engine started (pid ${child.pid}).`);
   }
-  reportRoles(linkRoles(ctx.paths, mods, ctx.app));
+  reportRoles(linkRoles(ctx.paths, mods, ctx.app)); brandTmux(ctx);
   startServices(ctx, mods);
   bindWarning(ctx);
   log.ok(`Mission Control is running: ${ctx.engine.url()}`);
