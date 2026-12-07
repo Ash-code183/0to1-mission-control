@@ -16,7 +16,7 @@ describe('loadConfig', () => {
     expect(c.engineUrl).toBe('http://127.0.0.1:7777');
     expect(c.engineHome).toBe('/srv/u/.0to1/engine');
     expect(c.engineBin).toBe('mc-engine');
-    expect(c.tmuxSock).toBe('/srv/u/.0to1/engine/data/run/tmux.sock');
+    expect(c.tmuxSock).toBe('/srv/u/.0to1/engine/run/tmux.sock');
     expect(c.dbPath).toBe('/srv/u/.0to1/state/telegram.db');
     expect(c.claudeProjectsDir).toBe('/srv/u/.claude/projects');
     expect(c.groupId).toBeNull();
@@ -30,7 +30,7 @@ describe('loadConfig', () => {
     expect(c.engineHome).toBe('/data/mc/engine');
     expect(c.dbPath).toBe('/data/mc/state/telegram.db');
     expect(c.claudeProjectsDir).toBe('/data/claude/projects');
-    expect(loadConfig({ ...base, HOME: '/h', MC_ENGINE_HOME: '/e' }).tmuxSock).toBe('/e/data/run/tmux.sock');
+    expect(loadConfig({ ...base, HOME: '/h', MC_ENGINE_HOME: '/e' }).tmuxSock).toBe('/e/run/tmux.sock');
   });
   it('MC_TELEGRAM_ROUTE_LOG and MC_ROUTER_BIN override the router defaults', () => {
     const c = loadConfig({ ...base, HOME: '/h', MC_TELEGRAM_ROUTE_LOG: '/var/log/route.log', MC_ROUTER_BIN: '/opt/bin/mc-route' });
