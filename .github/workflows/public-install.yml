@@ -16,7 +16,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-14]
+        # macOS: hosted macOS runners were never assigned to this account (job cancelled in 1 s).
+        # Add macos-14 back when they are available; until then test macOS by hand on a Mac.
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/setup-node@v4
