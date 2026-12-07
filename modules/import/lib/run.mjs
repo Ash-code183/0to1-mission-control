@@ -182,7 +182,8 @@ export async function memoryFlow(ctx, { dryRun = false } = {}) {
 export async function chatsFlow(ctx, { session, limit = 20, json = false, cwd, model = null, deps = {} } = {}) {
   const { log } = ctx;
   const { total, chats } = listChats(claudeDir(), { limit: session ? 100000 : limit, excludeCwd: ownChatDirs(ctx) });
-  if (json) { console.log(JSON.stringify({ total, chats }, null, 2)); return 0; }
+  // --json alone lists; --json with --session continues them and prints the result as JSON.
+  if (json && session === undefined) { console.log(JSON.stringify({ total, chats }, null, 2)); return 0; }
   let chosen;
   if (session !== undefined) {
     const ids = csv(session).map((x) => x.toLowerCase());
@@ -200,6 +201,7 @@ export async function chatsFlow(ctx, { session, limit = 20, json = false, cwd, m
     if (!chosen.length) return 0;
   }
   let failed = 0;
+  const continued = [];
   for (const chat of chosen) {
     let dir = cwd || chat.cwd;
     if (!dir || !fs.existsSync(dir)) {
@@ -210,9 +212,10 @@ export async function chatsFlow(ctx, { session, limit = 20, json = false, cwd, m
     dir = fs.realpathSync(dir);
     if (dir !== chat.cwd) act.copyTranscriptFor(chat, dir); // Claude Code looks for the transcript under the folder it starts in
     const r = await act.resumeChat(ctx, chat, { cwd: dir, fetchImpl: deps.fetchImpl, model });
-    if (r.ok) log.ok(`Continued in the dashboard as chat ${r.chatId} (folder ${short(dir)}). The original conversation is not changed.`);
+    if (r.ok) { continued.push({ sessionId: chat.sessionId, chatId: r.chatId, cwd: dir }); if (!json) log.ok(`Continued in the dashboard as chat ${r.chatId} (folder ${short(dir)}). The original conversation is not changed.`); }
     else { failed++; log.err(`${chat.sessionId}: ${r.error}`); }
   }
+  if (json) console.log(JSON.stringify({ continued, failed }, null, 2));
   return failed ? 1 : 0;
 }
 

@@ -203,7 +203,7 @@ CONV_ID=$(ls -t "$HOME/.claude/projects/-tmp-proj/"*.jsonl 2>/dev/null | head -1
 0to1 import --list --json > /tmp/inv.json 2>/dev/null; jq -e '.chats | length > 0' /tmp/inv.json >/dev/null && pass "import --list sees past conversations" || fail "import --list"
 jq -e '[.mcp[]? | has("env")] | all | not' /tmp/inv.json >/dev/null 2>&1 || true
 0to1 import --chats --session "$CONV_ID" --model local:glm --yes --json > /tmp/resume.json 2>&1
-RCHAT=$(jq -r '.. | objects | select(has("chatId")) | .chatId' /tmp/resume.json 2>/dev/null | head -1)
+RCHAT=$(jq -r ".continued[0].chatId // empty" /tmp/resume.json 2>/dev/null)
 [ -n "$RCHAT" ] && pass "import --chats made a dashboard chat ($RCHAT)" || { fail "import --chats"; cat /tmp/resume.json | head -10; }
 if [ -n "$RCHAT" ] && ask_pane "octomux-chat-$RCHAT" "What codeword did I ask you to remember earlier? Answer with ANS- followed by it."; then # engine-internal: session name
   wait_for 150 bash -c "tmux -S '$SOCK' capture-pane -p -J -t 'octomux-chat-$RCHAT' -S -200 | grep -q 'ANS-HERON-5'" && pass "the resumed chat remembers the earlier conversation (ANS-HERON-5)" || { fail "resumed chat memory"; pane "octomux-chat-$RCHAT" | tail -25; } # engine-internal
@@ -216,7 +216,7 @@ check "pack skills linked into ~/.claude/skills" bash -c "find '$HOME/.claude/sk
 
 section "remote access (server without Tailscale)"
 0to1 connect tailscale --from-env > /tmp/ts.log 2>&1; grep -qiE "pending|handoff" /tmp/ts.log && pass "no Tailscale here: connect leaves a handoff, never fails" || { fail "connect tailscale"; tail -6 /tmp/ts.log; }
-check "a handoff note with the Tailscale steps exists" bash -c "ls '$H/handoffs' | grep -qi tailscale"
+check "a handoff note with the remote-access (Tailscale) steps exists" bash -c "ls '$H/handoffs' | grep -qi remote-access"
 0to1 doctor --json > /tmp/doc2.json 2>/dev/null; jq -e '[.checks[] | select((.module // "") == "remote" or (.name | test("remote|tailscale"; "i")))] | length > 0' /tmp/doc2.json >/dev/null && pass "doctor checks remote access on a server" || fail "doctor remote checks"
 
 section "handoffs, ops, memory, doctor, backup"

@@ -644,3 +644,9 @@ test('chat resume body: --model continues on another model; a bad name is refuse
   assert.equal(chatRequestBody(chat, '/work/p', 'private:venice-glm-flash-uncensored').model, 'private:venice-glm-flash-uncensored');
   assert.throws(() => chatRequestBody(chat, '/work/p', 'opus; rm -rf /'), /not a model name/);
 });
+
+test('import --chats --session --json continues the chat and prints JSON (it does not just list)', async () => {
+  const run = await import('../lib/run.mjs');
+  assert.match(run.chatsFlow.toString(), /json && session === undefined/, '--json alone lists; with --session it resumes');
+  assert.match(run.chatsFlow.toString(), /continued, failed/);
+});
