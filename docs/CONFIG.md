@@ -21,6 +21,9 @@ Most people never edit these by hand. The guided setup and `0to1 connect <servic
 0to1 connect                     # every integration with its status
 0to1 connect tavily              # set up one integration (hidden prompt for the key)
 0to1 connect tavily --skip       # record it as skipped
+0to1 import                      # your Claude Code setup: writes private.imported* and roles.userAgents
+0to1 packs add <id>              # a skill pack: writes packs.enabled
+0to1 connect tailscale           # remote access: writes remote.mode and remote.url
 ```
 
 Restart after you change a setting: `0to1 restart`. Run `0to1 playbook render` after you change
@@ -38,7 +41,7 @@ an `owner.*` or `laptop.*` setting, so the agent rules get the new values.
 | `server.bind` | `127.0.0.1` | core | Address the dashboard listens on. Keep `127.0.0.1`. `0.0.0.0` opens it to every network; the dashboard has no login. |
 | `server.port` | `7777` | core | Port of the dashboard. |
 | `modules.enabled` | `[]` | core | List of module ids that are on. Setup fills it. Required modules are always on. |
-| `agents.autonomous` | (asked in setup; default yes) | core | `true` = agents act without approval for each action. `false` = each agent waits for your approval. Run `0to1 setup` after a change. |
+| `agents.autonomous` | (asked in setup; default yes) | core | `true` = agents act without approval for each action. `false` = each agent waits for your approval. Run `0to1 setup` after a change. Env for `--yes`: `MC_AUTONOMOUS`. |
 | `laptop.host` | (empty) | bridge, playbook, crews-design | Name of your laptop on the private network. Empty = no laptop. |
 | `laptop.user` | (empty) | bridge, playbook, crews-design | Your user name on the laptop. |
 | `laptop.handoffDir` | `~/Desktop/0to1` | bridge, crews-design | Folder on the laptop for handoff notes and design bundles. |
@@ -47,6 +50,15 @@ an `owner.*` or `laptop.*` setting, so the agent rules get the new values.
 | `private.provider` | `venice` | private | Provider for private mode: `venice` or `openai-compatible`. |
 | `private.endpoint` | (empty) | private | URL of your own endpoint, when the provider is `openai-compatible`. |
 | `private.defaultModel` | (empty) | private | Model for `0to1 private` with no model name. Empty = the provider's default. |
+| `private.readNormalMemory` | `true` | private | `true` = private chats can read the shared memory of your normal chats. They never write to it. `false` = they see their own memory only. |
+| `private.importedSkills` | `[]` | private, import | Names of your own skills that private chats may use. Set it with `0to1 import --private`. |
+| `private.importedMcp` | `[]` | private, import | Names of your own MCP servers that private chats may use. Names only; a key stays in the secret store. Set it with `0to1 import --private`. |
+| `private.packs` | `[]` | private, packs | Ids of git skill packs that private chats may use. Set it with `0to1 packs private <id> on` or `off`. |
+| `packs.enabled` | `[]` | packs | Ids of the installed skill packs. `0to1 packs add`, `remove` and `update` write it. Do not edit it by hand. |
+| `roles.userAgents` | `[]` | roles, import | Names of your agents in `~/.claude/agents` that show in the dashboard's role menu. Set it with `0to1 import --roles`, then `0to1 restart`. |
+| `remote.mode` | (not set) | bridge | How you reach a server's dashboard from other devices: `tailscale-serve` or `ssh-tunnel`. `0to1 connect tailscale` writes it. |
+| `remote.url` | (not set) | bridge | The dashboard address on your Tailscale network (`https://<machine>.<your-tailnet>.ts.net`). `0to1 connect tailscale` writes it. |
+| `deploy.host` | (not set) | core | On the laptop: the server (`user@host`) that `0to1 deploy` installed, when you chose to save it. |
 | `memory.shared` | `true` | memory | `true` = all chats share one memory. `false` = each chat keeps its own. |
 | `memory.roster` | `10` | memory | How many recent chats a new chat is told about. |
 | `memory.summarize` | `haiku` | memory | Model that writes the chat summaries. |
@@ -112,7 +124,11 @@ These change where things live or how setup runs. Most people need none of them.
 | `MC_MACHINE` | detected | `server` or `laptop` |
 | `MC_CFG_<KEY>` | (unset) | Any module setting: upper case, dots as underscores (`telegram.ownerId` → `MC_CFG_TELEGRAM_OWNERID`) |
 | `MC_LINK_CLAUDE` | link | `0` = do not link agents, skills and rules into `~/.claude` |
+| `MC_AUTONOMOUS` | `1` | Value for `agents.autonomous` in `0to1 setup --yes`. `0` = agents wait for your approval on each action |
 | `MC_INSTALL_SERVICE` | no | `1` = install the boot service |
+| `MC_IMPORT` | (unset) | Setup step 6 without questions (`0to1 setup --yes`, `0to1 connect import --from-env`). `local` = fold the project memories of this machine into shared memory. `laptop` = also copy skills, agents, rules, `CLAUDE.md` and memory files from the laptop; nothing is replaced. Unset = the step is skipped. See [IMPORT.md](IMPORT.md#setup-without-questions) |
+| `MC_PACKS` | (unset) | Setup step 8 without questions (`0to1 setup --yes`, `0to1 connect packs --from-env`). A comma list of pack ids, `recommended`, or `none`. One unknown id = nothing is installed. Unset = the step is skipped. See [SKILL-PACKS.md](SKILL-PACKS.md#commands) |
+| `MC_OBSCURA` | (unset) | `1` = install the Obscura browser in `0to1 setup --yes` or `0to1 connect obscura --from-env` |
 | `MC_REGISTER_MCP` | register | `0` = the tools module does not register MCP servers with Claude Code |
 | `MC_NEW_KEY` | (unset) | A daily private-model key for `0to1 connect venice --from-env` and `0to1 keys add --daily`. Set it only from a secret manager, never on a command line |
 | `MC_TELEGRAM_OWNER_ID`, `MC_TELEGRAM_GROUP_ID` | (unset) | Values for `0to1 connect telegram --from-env` |
@@ -136,4 +152,5 @@ These change where things live or how setup runs. Most people need none of them.
 | `memory/` | Shared chat memory |
 | `private/` | Private mode: its own config folder and the egress log |
 | `crews/video/` | The video crew, when you turned it on |
-| `backups/`, `logs/`, `run/`, `state/` | Backups, logs, process files, small state files. `state/setup.json` holds the status of each setup step |
+| `packs/` | Downloads of git skill packs, one folder per pack |
+| `backups/`, `logs/`, `run/`, `state/` | Backups, logs, process files, small state files. `state/setup.json` holds the status of each setup step. `state/import.json` records what `0to1 import` copied. `state/packs.json` records pack installs and links |

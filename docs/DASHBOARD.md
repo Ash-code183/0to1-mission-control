@@ -64,7 +64,7 @@ The dashboard has one theme: dark.
 |---|---|
 | **+ Add repo or folder** | Pick the repository for a task. Leave it empty for a chat (the tag reads **SCRATCH**) |
 | branch, **new worktree**, **+ attach** | Shown after you pick a repository. Choose the base branch, work in a fresh worktree, or attach to a worktree you already have |
-| **+ run as agent** | Give the session a role: planner, reviewer, orchestrator, designer, design-reviewer, or none |
+| **+ run as agent** | Give the session a role: orchestrator, planner, coder, reviewer, designer, design-reviewer, one of your own agents, or none ([the roles](#run-as-agent-the-core-roles)) |
 | **Claude Code ▾** | The coding agent. Claude Code is the default. Cursor is the other choice |
 | **Auto ▾** | The model menu (see below) |
 | **DRAFT** | Save the task without starting it |
@@ -120,6 +120,9 @@ into it directly. Claude Code's own slash commands work.
 - **Move to task…** (sidebar menu) attaches the chat's agent to a task.
 - **It comes back.** If the machine restarts, Mission Control starts the terminal of each open
   chat again and resumes the same conversation.
+- **Continued chats.** `0to1 import --chats` continues a past Claude Code conversation as a
+  dashboard chat. The chat starts in the folder of that conversation and loads its history. It
+  is a copy with a new session id; the original is not changed. Details: [IMPORT.md](IMPORT.md#6-continue-a-past-conversation-in-the-dashboard).
 - **Memory.** With the memory module on, every chat reads and writes one shared memory, and a
   new chat sees a list of your recent chats.
 
@@ -280,14 +283,39 @@ chat or task.
 
 | Role | Use it for |
 |---|---|
+| orchestrator | Split a big goal into tasks, start and watch the agents, merge the results |
 | planner | Read the code and write a goal brief with acceptance criteria |
+| coder | Build, fix or refactor from a goal brief. It runs the project's checks and shows the output |
 | reviewer | Review a branch with seven sub-reviewers and give one verdict |
-| orchestrator | Coordinate several tasks |
 | designer | Design a product or a flow: every screen and state |
 | design-reviewer | Check a design file, or audit a build against the design |
 | video crew (optional) | Ten roles that make brand videos |
+| your own agents | The agents you chose with `0to1 import --roles` |
 
-Roles come from the modules you turned on, and from your own agent files in `~/.claude/agents`.
+The first four are the core roles (the `roles` module). The design and video roles come from
+their crew modules. Your own agents come from `~/.claude/agents`: choose them with
+`0to1 import --roles`, then run `0to1 restart`. A role of the dashboard keeps its name when one
+of yours has the same name. Details: [IMPORT.md](IMPORT.md#4-role-menu).
+
+### Run as agent: the core roles
+
+1. On **Home**, write the goal in the composer.
+2. Click **+ run as agent** and pick the role.
+3. Click **Start task**.
+
+| You want to | Pick | Where |
+|---|---|---|
+| Plan a ticket before anyone codes | planner | A chat. It cannot ask you questions; it records each open question with the default it assumed |
+| Build, fix or refactor | coder | A task in a repository, from the goal brief |
+| Check a branch before you merge | reviewer | A chat or task on that branch. It does not edit code |
+| Run a large goal as several tasks | orchestrator | A chat, or the [Orchestrator](#orchestrator) page |
+
+The seven sub-reviewers cover code, security, quality, tests, performance, dependencies and
+simplification. The reviewer first reads the project's own rules (`CLAUDE.md`, `AGENTS.md`, lint
+and test config), so it works for any language.
+
+The same four roles are Claude Code subagents in any session. Say, for example, "use the
+reviewer agent on this branch". More: [the roles module](../modules/roles/README.md).
 
 ![The Agents page](img/agents.png)
 
@@ -406,6 +434,8 @@ Commands and roles: [the Telegram module](../modules/telegram/README.md).
 | Review a change | The task → **Diff**, or **Reviews** |
 | Watch many agents | Monitor |
 | Split a large goal | Orchestrator, or a chat with the planner role |
+| Check a branch before I merge | A chat or task with the reviewer role |
+| Continue a past Claude Code conversation | `0to1 import --chats`, then the chat in the sidebar |
 | Repeat work on a timer | Schedules |
 | See what ran overnight | Runs |
 | Do what an agent asked of me | Settings → Handoffs card, or `0to1 handoff list` |

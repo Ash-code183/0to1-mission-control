@@ -28,7 +28,7 @@
 //   "version": 1,
 //   "home": "/abs/path/.0to1",
 //   "machine": "server",              // "server" | "laptop"
-//   "total": 12,
+//   "total": 15,
 //   "complete": false,
 //   "unattended": "0to1 setup --yes", // runs every step with env values and defaults
 //   "secretRule": "…",                // how secrets reach the CLI (never argv, never through an agent)

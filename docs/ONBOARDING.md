@@ -1,7 +1,7 @@
 # Onboarding
 
 This guide takes you from nothing to a working dashboard and a first task. Setup is one guided
-pass of 12 steps. Seven steps are required and quick. Five are optional: you can skip each one
+pass of 15 steps. Six steps are required and quick. Nine are optional: you can skip each one
 and finish it later with one command.
 
 **Rule for every key in this guide:** type it at the hidden prompt of a `0to1` command. Never
@@ -14,10 +14,13 @@ web page of Mission Control. **Laptop** = the machine with your screen and brows
 - [Install](#install)
 - [How the guided setup works](#how-the-guided-setup-works)
 - Steps: [1 Machine](#step-1-machine) · [2 Basics](#step-2-basics) · [3 Claude account](#step-3-claude-account) ·
-  [4 Autonomy](#step-4-autonomy) · [5 Features](#step-5-features) · [6 Web search](#step-6-web-search-optional) ·
-  [7 Private and cheap models](#step-7-private-and-cheap-models-optional) · [8 Telegram](#step-8-telegram-optional) ·
-  [9 Laptop](#step-9-laptop-bridge-and-the-handoff-folder-optional) · [10 More models](#step-10-more-models-optional) ·
-  [11 Start on boot](#step-11-start-on-boot-optional) · [12 Finish](#step-12-finish)
+  [4 Autonomy](#step-4-autonomy) · [5 Features](#step-5-features) ·
+  [6 Your Claude Code setup](#step-6-your-claude-code-setup-optional) ·
+  [7 Web search and browsing](#step-7-web-search-and-browsing-optional) · [8 Skill packs](#step-8-skill-packs-optional) ·
+  [9 Private and cheap models](#step-9-private-and-cheap-models-optional) · [10 Telegram](#step-10-telegram-optional) ·
+  [11 Laptop](#step-11-laptop-bridge-and-the-handoff-folder-optional) ·
+  [12 Remote access](#step-12-remote-access-tailscale-optional) · [13 More models](#step-13-more-models-optional) ·
+  [14 Start on boot](#step-14-start-on-boot-optional) · [15 Finish](#step-15-finish)
 - [Open the dashboard from another device](#open-the-dashboard-from-another-device)
 - [The video crew](#the-video-crew-optional)
 - [First chat, first task, first schedule](#first-chat-first-task-first-schedule)
@@ -54,17 +57,27 @@ The installer copies the app to `~/.0to1/app`, puts the `0to1` command in `~/.lo
 starts the guided setup. To install without the setup: add `--no-setup`, then run `0to1 setup`
 when you are ready.
 
+**From your laptop onto a server.** If Mission Control is already on your laptop, one command
+installs it on a server over SSH:
+
+```bash
+0to1 deploy <user@host>
+```
+
+It sends no key and no token. You type those on the server afterwards. Laptop or server, what
+the server needs, and every option: [DEPLOY.md](DEPLOY.md).
+
 ## How the guided setup works
 
 ```
 0to1 setup
    │
    ├─ required steps 1–5 ──► always run
-   ├─ optional steps 6–11 ─► Enter = set up now · s = skip for now · ? = what is this
-   └─ step 12 ─────────────► health check, checklist, dashboard address
+   ├─ optional steps 6–14 ─► Enter = set up now · s = skip for now · ? = what is this
+   └─ step 15 ─────────────► health check, checklist, dashboard address
 ```
 
-- Each step shows its number ("Step 4 of 12").
+- Each step shows its number ("Step 4 of 15").
 - Each optional step first prints one line that says what you get, and the cost if there is one.
 - You can stop with Ctrl+C. Run `0to1 setup` again: finished steps show as done, and setup asks
   only for what is missing.
@@ -80,8 +93,16 @@ when you are ready.
 | `0to1 connect <service> --skip` | Record it as skipped, so setup stops asking |
 | `0to1 open` | Print the dashboard address. On a laptop it also opens the browser |
 
-Services: `claude`, `tavily`, `exa`, `obscura`, `venice` (alias `cheaptokens`), `telegram`, `laptop`,
-`tailscale`, `openrouter`, `cursor`, `video`, `autostart`.
+Services: `claude`, `import`, `packs`, `tavily`, `exa`, `obscura`, `venice` (alias `cheaptokens`),
+`telegram`, `laptop`, `tailscale`, `openrouter`, `cursor`, `video`, `autostart`.
+
+Three more commands belong to single steps:
+
+| Command | Step | What it does |
+|---|---|---|
+| `0to1 deploy <user@host>` | 2 | Run it on your laptop. It installs Mission Control on a server over SSH ([DEPLOY.md](DEPLOY.md)) |
+| `0to1 import` | 6 | Bring in your Claude Code setup. The same as `0to1 connect import` ([IMPORT.md](IMPORT.md)) |
+| `0to1 packs list` / `add` / `remove` / `update` | 8 | Community skill packs ([SKILL-PACKS.md](SKILL-PACKS.md)) |
 
 Setup keeps its state in `~/.0to1/state/setup.json`. A step also counts as done when its result
 is on disk. So a key that you add with `0to1 secret set` finishes its step too.
@@ -115,20 +136,26 @@ git worktrees.
 
 ## Step 2: Basics
 
-**What it does.** It asks four things: laptop or server, your name, your timezone, and the
-address the dashboard listens on.
+**What it does.** It asks where Mission Control runs (this laptop, or a server), your name,
+your timezone, and the address and port the dashboard listens on.
 
-**Why it matters.** Agents use your name and timezone in reports and schedules. The address
-decides who can reach the dashboard.
+**Why it matters.** A laptop is free and private, but agents stop when it sleeps. A server
+(VPS) runs all day and you reach it from your phone. Agents use your name and timezone in
+reports and schedules. The address decides who can reach the dashboard.
 
 **What to do**
 
-1. Confirm "laptop" or "server". Setup detects it.
+1. Answer `laptop` or `server`. Setup shows what it detected as the default. The comparison
+   table is in [DEPLOY.md](DEPLOY.md#laptop-or-vps).
 2. Type your name. Press Enter to accept the detected timezone, or type one such as `Europe/Berlin`.
 3. Keep the address `127.0.0.1`. Setup warns you if you type `0.0.0.0`: the dashboard has no
    login and it can start shells, so `0.0.0.0` gives a shell to everyone on the network.
+4. Press Enter to keep port 7777.
 
-**Cost.** Free. **Skip.** Not possible. Press Enter four times to take the defaults.
+**You are on the laptop but want a server?** Finish setup here, then run
+`0to1 deploy <user@host>` from the laptop. Steps: [DEPLOY.md](DEPLOY.md#deploy-from-your-laptop).
+
+**Cost.** Free. **Skip.** Not possible. Press Enter at each question to take the defaults.
 **Change later.** `0to1 config set owner.name "<name>"`, `owner.timezone`, `server.port`, then `0to1 restart`.
 **Check.** `0to1 config list`.
 
@@ -200,7 +227,7 @@ With **no**, each agent waits for your approval on every tool use, in its dashbo
 2. Or turn single modules on and off. The list with each module's purpose is in the
    [README](../README.md#modules).
 
-Telegram, the laptop bridge and the video crew are off at first. Their own steps (8, 9) or
+Telegram, the laptop bridge and the video crew are off at first. Their own steps (10, 11) or
 `0to1 connect video` turn them on.
 
 **Cost.** Free. **Skip.** Not possible. Enter takes the recommended set.
@@ -209,7 +236,49 @@ Telegram, the laptop bridge and the video crew are off at first. Their own steps
 
 ---
 
-## Step 6: Web search (optional)
+## Step 6: Your Claude Code setup (optional)
+
+**What you get.** Mission Control uses what you already have in Claude Code: skills, agents,
+rules, `CLAUDE.md`, plugins, MCP servers, project memories and past conversations.
+
+**On the same machine you need to do nothing.** Dashboard agents run with your own `~/.claude`.
+They already have your skills, agents, rules, `CLAUDE.md`, plugins and MCP servers. This step
+shows that list and adds the parts that are not automatic.
+
+**What to do**
+
+1. In setup, press Enter on this step. Or later: `0to1 import` (the same as `0to1 connect import`).
+2. Read the list of what it found.
+3. Answer one question per part. You can skip each part.
+
+| Part | What it does | The command for this part alone |
+|---|---|---|
+| The list | Shows your skills, agents, rules, plugins, MCP servers, memory folders and newest conversations. It changes nothing | `0to1 import --list` |
+| Copy from your laptop | For a server install. It copies your setup from the laptop over SSH. It never replaces a file that exists | `0to1 import --from laptop` |
+| Private mode | Private chats do not see `~/.claude`. Choose the skills and MCP servers they may use | `0to1 import --private` |
+| Role menu | Your own agents appear in the dashboard's role menu | `0to1 import --roles` |
+| Memory | Folds the facts of your project memories into the shared memory of all chats | `0to1 import --memory` |
+| Past chats | Continues a past conversation as a dashboard chat. The dashboard must run | `0to1 import --chats` |
+
+Things to know:
+
+- The copy from the laptop needs the laptop bridge ([step 11](#step-11-laptop-bridge-and-the-handoff-folder-optional)).
+  On a first run, finish step 11, then run `0to1 import --from laptop`. Add `--dry-run` to see
+  the plan first.
+- A continued chat is a copy with a new session id. The original conversation is not changed.
+- The list never shows a key. When an MCP server needs a key, the command asks for it at a
+  hidden prompt and puts it in the secret store.
+- A tool that a private chat uses can see that chat. Pick only tools you trust.
+- Take the laptop copy back with `0to1 import --undo`.
+
+**Cost.** Free. Nothing leaves your machines. The laptop copy goes over your own SSH connection.
+**Skip.** Press `s`. On the same machine your setup still works in normal chats.
+**Finish later.** `0to1 import`.
+**Check.** `0to1 import --list`. A new role shows in the role menu after `0to1 restart`.
+
+Every option, and what `--yes` does with `MC_IMPORT`: [IMPORT.md](IMPORT.md).
+
+## Step 7: Web search and browsing (optional)
 
 **What you get.** Agents can search the web. Without this step, agents have no web search tool.
 
@@ -264,7 +333,7 @@ What the command does:
 |---|---|
 | Read or extract many public pages fast; a server with little memory; a page that blocks plain headless Chrome | Obscura |
 | Test the UI of your own app; exact screenshots of your own app | Playwright |
-| A login, a CAPTCHA, or you must watch | The headed browser on your laptop ([step 9](#step-9-laptop-bridge-and-the-handoff-folder-optional)) |
+| A login, a CAPTCHA, or you must watch | The headed browser on your laptop ([step 11](#step-11-laptop-bridge-and-the-handoff-folder-optional)) |
 
 You can also use it yourself:
 
@@ -289,11 +358,52 @@ reports the search tools. Then ask a chat: "Search the web for the newest Node.j
 Both keys are stored in the `tools` scope. An agent's own environment does not hold them; only
 the search tool process does.
 
-## Step 7: Private and cheap models (optional)
+## Step 8: Skill packs (optional)
+
+**What you get.** Community skill packs for your agents: planning, reviews, frontend design,
+SEO and more. A pack is a set of skills, agents or commands that another author made for
+Claude Code.
+
+Mission Control does not ship these packs. It downloads a pack from its official source only
+when you add it. Each pack keeps its author's licence.
+
+**What to do**
+
+1. In setup, press Enter on this step. It shows the list of packs.
+2. Press Enter for the recommended set (`superpowers`, `frontend-design`, `code-review`).
+   Or type the numbers or ids of the packs you want. Type `none` for no pack.
+3. Later, add or remove single packs:
+   ```bash
+   0to1 packs list            # every pack, and which ones are installed
+   0to1 packs info <id>       # what it gives, source, licence, size
+   0to1 packs add <id>
+   0to1 packs remove <id>
+   0to1 packs update
+   ```
+
+Things to know:
+
+- A pack is other people's text that your agents follow, with your permissions. Read a pack
+  before you add it.
+- Mission Control never runs a script from a pack during the install. A pack never replaces a
+  skill or agent of your own with the same name.
+- A pack is not in private mode unless you turn it on: `0to1 packs private <id> on`.
+- Running agents keep the old set. New agents get the new packs.
+
+**Cost.** Free (open source). Some packs work better with API keys of their own.
+**Skip.** Press `s`. Agents still have the skills that ship with Mission Control.
+**Finish later.** `0to1 connect packs`, or `0to1 packs add <id>`.
+**Check.** `0to1 packs list`.
+
+The list of packs with sources and licences, your own packs, and `MC_PACKS` for `--yes`:
+[SKILL-PACKS.md](SKILL-PACKS.md).
+
+## Step 9: Private and cheap models (optional)
 
 **What you get.** Chats on private models through your own key. A private chat does not use
-your Claude account. It has its own config folder, no shared memory and no telemetry, and an
-egress guard blocks the Anthropic hosts. These models are also cheaper per token. Read the
+your Claude account. It has its own config folder, its own memory and no telemetry, and an
+egress guard blocks the Anthropic hosts. Private chats can read the shared memory of your normal
+chats, but they never write to it (setting `private.readNormalMemory`). These models are also cheaper per token. Read the
 limits first: [SECURITY.md](SECURITY.md#private-mode).
 
 The default provider is Venice. You can add two kinds of Venice keys. Mission Control spends
@@ -368,7 +478,7 @@ Then pick a **Private:** entry in the model menu of a new chat. See which hosts 
 contacted with `0to1 private egress`. With the ops module on, you get an alert before a daily
 key expires and when a balance is low.
 
-## Step 8: Telegram (optional)
+## Step 10: Telegram (optional)
 
 **What you get.** Run and watch agents from your phone. Each session gets its own topic in a
 Telegram group. You get live progress, approve and reject buttons, and ops alerts.
@@ -405,7 +515,7 @@ Rules to know:
 **Check.** `0to1 status` shows the Telegram service running. `0to1 ops test-alert` sends a test
 message. Send `/whoami` in the group. Commands and roles: [the Telegram module](../modules/telegram/README.md).
 
-## Step 9: Laptop bridge and the handoff folder (optional)
+## Step 11: Laptop bridge and the handoff folder (optional)
 
 This step is for a **server** install. On a laptop install, setup marks it "not needed": your
 handoffs are already on your machine.
@@ -449,15 +559,20 @@ Where you see handoffs:
 You need SSH from the server to the laptop. A private network makes that easy and safe.
 Tailscale is the tested way; its personal plan is free.
 
-1. Install Tailscale on both machines and sign in with the same account: https://tailscale.com/download.
-   On the server: `curl -fsSL https://tailscale.com/install.sh | sh`, then `sudo tailscale up`.
-   `0to1 connect tailscale` prints these steps for your machine. It never runs `sudo` for you.
+1. Put both machines on Tailscale, with the same account. On the laptop, install it from
+   https://tailscale.com/download and sign in. On the server, `0to1 connect laptop` asks
+   "Set up Tailscale first?" when Tailscale does not run there. Say yes: it installs and
+   connects Tailscale with your consent, as in [step 12](#step-12-remote-access-tailscale-optional).
 2. On a Mac laptop, turn on **System Settings → General → Sharing → Remote Login**.
 3. On the server, make an SSH key if you have none: `ssh-keygen -t ed25519`.
 4. Copy the public key to the laptop: `ssh-copy-id <laptop-user>@<laptop-name>`.
-5. In setup, press Enter on this step. Or later: `0to1 connect laptop`. Type the laptop's name
-   on the private network, your user name there, and the folder (default `~/Desktop/0to1`).
+5. In setup, press Enter on this step. Or later: `0to1 connect laptop`. With Tailscale up, it
+   lists your devices by name, and you pick the laptop. Then type your user name there and the
+   folder (default `~/Desktop/0to1`).
 6. Setup tests the connection and starts the sync.
+
+Did you install with `0to1 deploy`? It offers this pairing at the end, when Tailscale runs on
+the laptop. It asks first. See [DEPLOY.md](DEPLOY.md#the-laptop-bridge).
 
 Open handoffs are copied to the laptop every 3 minutes. When the laptop sleeps, the notes wait
 on the server and the sync catches up later. The sync never deletes a file on the laptop.
@@ -471,7 +586,68 @@ writes a test handoff; it appears in `~/Desktop/0to1` within a few minutes.
 Security: the server holds an SSH key that can log in to your laptop. Protect the server first.
 Details: [SECURITY.md](SECURITY.md#the-laptop-bridge) and [the bridge module](../modules/bridge/README.md).
 
-## Step 10: More models (optional)
+## Step 12: Remote access (Tailscale) (optional)
+
+This step is for a **server** install. On a laptop install, setup marks it "not needed".
+
+**What you get.** You open the dashboard from your laptop or phone over a private network, with
+HTTPS. Only your own devices can reach it. The port is never public.
+
+**Why it matters.** The dashboard has no login, and it can start shells. **Never open its port
+to the internet.** Do not add a firewall rule for it. Do not put it behind a public reverse proxy.
+
+**What to do**
+
+1. In setup, press Enter on this step. Or later, on the server:
+   ```bash
+   0to1 connect tailscale
+   ```
+2. Answer `tailscale` or `ssh-tunnel`.
+3. With `tailscale`, the command checks what is there and does only what is missing. It shows
+   each command and asks before it runs it. The default answer is no.
+
+   | Part | Command it runs after your "y" | Note |
+   |---|---|---|
+   | Install | `curl -fsSL https://tailscale.com/install.sh \| sh` | The official installer. It asks for your sudo password |
+   | Connect | `sudo tailscale up` | It prints a login link. Open the link and sign in |
+   | Share the dashboard | `sudo tailscale serve --bg 7777` | It uses your port, if you changed it. The first time, Tailscale can print a link that turns on HTTPS for your network |
+
+4. The command prints the address, like `https://<server>.<your-tailnet>.ts.net`, and saves it.
+   Read it again with `0to1 config get remote.url`.
+5. Install Tailscale on your laptop and phone: https://tailscale.com/download. Sign in with the
+   same account. Open the address.
+
+Things to know:
+
+- **You said no to a part?** The command prints the commands that are left. Run them yourself,
+  then run `0to1 connect tailscale` again. The step stays open until then.
+- **No terminal?** When an agent or a script runs the command, it installs nothing and runs no
+  `sudo`. It writes the commands into a handoff note (`0to1 handoff list`), and the step stays open.
+- **Never Funnel.** Mission Control never runs `tailscale funnel`. Funnel puts the page on the
+  public internet. `0to1 doctor` fails when Funnel is on. Turn it off: `sudo tailscale funnel reset`.
+- See what is shared: `tailscale serve status`. Stop sharing: `sudo tailscale serve reset`.
+- Every device and user in your Tailscale network can open the dashboard. If you share the
+  network with other people, limit the server with Tailscale access rules.
+
+### SSH tunnel (no Tailscale)
+
+1. Run `0to1 connect tailscale` and answer `ssh-tunnel`. The command installs nothing. It records your choice,
+   so setup shows the step as done.
+2. On your laptop, run:
+   ```bash
+   ssh -N -L 7777:127.0.0.1:7777 <user>@<server>
+   ```
+3. Open `http://127.0.0.1:7777`. The tunnel is open while the command runs.
+
+**Cost.** Free (the Tailscale personal plan). The install needs `sudo` once.
+**Skip.** Press `s`. The dashboard stays reachable on the server itself, and through an SSH tunnel.
+**Finish later.** `0to1 connect tailscale`.
+**Check.** `0to1 doctor` shows the rows `remote: dashboard address`, `remote: tailscale` and
+`remote: serve` (with the bridge module on). `0to1 config get remote.mode` shows your choice.
+
+Choosing a server, `0to1 deploy`, and the full remote-access page: [DEPLOY.md](DEPLOY.md).
+
+## Step 13: More models (optional)
 
 **What you get.** More entries in the model menu, picked per chat or task.
 
@@ -502,7 +678,7 @@ opinion on a branch. You need the `cursor-agent` program and a Cursor account.
 **Finish later.** `0to1 connect openrouter` / `0to1 connect cursor`.
 **Check.** `0to1 models` lists every model the menu shows. `0to1 providers list`.
 
-## Step 11: Start on boot (optional)
+## Step 14: Start on boot (optional)
 
 **What you get.** Mission Control starts when the machine boots, and starts again if it stops.
 
@@ -517,7 +693,7 @@ opinion on a branch. You need the `cursor-agent` program and a Cursor account.
 
 Note: with the `uv` runner, the private proxy does not start again after a reboot. Run `0to1 private up`.
 
-## Step 12: Finish
+## Step 15: Finish
 
 **What it does.** It runs the health check, prints the checklist and the dashboard address, and
 suggests a first chat and a first task.
@@ -539,40 +715,22 @@ suggests a first chat and a first task.
 ## Open the dashboard from another device
 
 The dashboard has no login, and it can start shells. **Never open its port to the internet.**
-Do not add a firewall rule for it. Do not put it behind a public reverse proxy. Use a private
-network.
+Use a private network. There are two safe ways:
 
-### Tailscale Serve (laptop and phone)
-
-1. Install Tailscale on the server, your laptop and your phone. Sign in with the same account.
-2. On the server, share the dashboard inside your private network only:
-   ```bash
-   sudo tailscale serve --bg 7777
-   ```
-   The command prints an address like `https://<server>.<your-tailnet>.ts.net`.
-3. Open that address on your laptop or phone.
-4. See what is shared: `tailscale serve status`. Stop sharing: `sudo tailscale serve reset`.
+| Way | How |
+|---|---|
+| Tailscale Serve (laptop and phone) | On the server: `0to1 connect tailscale`. Steps: [step 12](#step-12-remote-access-tailscale-optional) |
+| SSH tunnel (no Tailscale) | On your laptop: `ssh -N -L 7777:127.0.0.1:7777 <user>@<server>`, then open `http://127.0.0.1:7777`. `0to1 open` on the server prints this command with your port |
 
 Do **not** use `tailscale funnel`. Funnel publishes the page to the whole internet.
-Every device and user in your Tailscale network can open the dashboard. If you share the network
-with other people, limit the server with Tailscale access rules.
-
-### SSH tunnel (no Tailscale)
-
-On your laptop:
-
-```bash
-ssh -N -L 7777:127.0.0.1:7777 <user>@<server>
-```
-
-Then open `http://127.0.0.1:7777`. `0to1 open` on the server prints this command with your port.
+The full page: [DEPLOY.md](DEPLOY.md#open-the-dashboard-from-your-laptop-or-phone).
 
 ---
 
 ## The video crew (optional)
 
 Ten agents that make short brand videos. The crew is off by default, and it is not one of the
-12 steps. Turn it on with:
+15 steps. Turn it on with:
 
 ```bash
 0to1 connect video
@@ -583,7 +741,7 @@ tools; setup asks before it runs that.
 
 | Key | Needed | What for | Where |
 |---|---|---|---|
-| `VENICE_API_KEY` | yes | Image, video, voice, music | https://venice.ai/settings/api (the paid key of step 7) |
+| `VENICE_API_KEY` | yes | Image, video, voice, music | https://venice.ai/settings/api (the paid key of step 9) |
 | `PEXELS_API_KEY` | no | Free stock footage | https://www.pexels.com/api/ |
 | `PIXABAY_API_KEY` | no | Free stock footage | https://pixabay.com/api/docs/ |
 | `GETXAPI_KEY` | no | Paid fallback for post metrics on X | https://getxapi.com |
@@ -625,7 +783,9 @@ working copy.
 6. Open **Diff**, review the change, and merge the branch when you are satisfied.
 
 For larger work, ask the planner first: start a chat with the role **planner** and say "Plan
-this ticket: …". It writes a goal brief with acceptance criteria.
+this ticket: …". It writes a goal brief with acceptance criteria. Before you merge, start a
+chat with the role **reviewer** on the branch. The four core roles:
+[DASHBOARD.md](DASHBOARD.md#run-as-agent-the-core-roles).
 
 ### First schedule
 
@@ -650,6 +810,8 @@ The tour of every dashboard area: [DASHBOARD.md](DASHBOARD.md).
 | `0to1 connect` | Integrations and their status |
 | `0to1 doctor` | Check every part and print fixes |
 | `0to1 handoff list` | Notes that wait for you |
+| `0to1 import --list` | What Mission Control sees of your Claude Code setup |
+| `0to1 packs list` | Skill packs, and which ones are installed |
 | `0to1 logs -f` | Follow the log |
 | `0to1 restart` | Stop, then start |
 | `0to1 backup` | Save settings, chats, memory and notes to one file |
@@ -673,11 +835,13 @@ could not confirm the page; open it in a browser.
 | https://dashboard.exa.ai/api-keys | **Not verified** (the page refused the automated check). Free credits: verified on https://exa.ai/pricing |
 | https://github.com/h4ckf0r0day/obscura | Verified: the project and its v0.2.8 release exist; licence Apache-2.0. Its speed numbers, tool count and glibc need are the project's and the installer's statements: **not verified** here |
 | https://venice.ai/settings/api | Verified: the page answers (it needs a sign-in). Credits that do not expire: verified on docs.venice.ai/pricing |
-| https://cheaptokens.ai, `/buy`, `/reserve` | Verified: every fact in the table of step 7 |
+| https://cheaptokens.ai, `/buy`, `/reserve` | Verified: every fact in the table of step 9 |
 | https://t.me/BotFather, https://t.me/userinfobot | Verified: both pages answer. The `/newbot` steps: verified on core.telegram.org/bots/features |
 | Group ID starts with `-100`; the **Manage Topics** right | **Not verified** against Telegram's documentation. Taken from the Telegram module, which is tested with these values |
 | https://tailscale.com/download, https://tailscale.com/install.sh | Verified |
 | `tailscale serve --bg`, `serve status`, `serve reset`, Funnel is public | Verified on tailscale.com/docs (Serve and its command reference) |
+| `sudo tailscale up`, `tailscale funnel reset`, the HTTPS link on the first `serve` | **Not verified** for this guide. The code of `0to1 connect tailscale` records its own check against the Tailscale docs on 2026-12-07 |
+| Skill pack sources and licences | Not checked for this guide. [SKILL-PACKS.md](SKILL-PACKS.md) records its own check |
 | https://openrouter.ai/keys | Verified: redirects to the OpenRouter sign-in, then to the keys page |
 | https://cursor.com/dashboard | **Not verified** (redirects to the Cursor sign-in and refuses automated checks) |
 | https://www.pexels.com/api/ | **Not verified** (the page refused the automated check) |

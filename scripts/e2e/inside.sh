@@ -167,7 +167,7 @@ check "obscura private wrapper installed" test -x "$H/bin/obscura-private"
 timeout 90 "$H/bin/obscura" fetch https://example.com --dump text 2>&1 | grep -q "Example Domain" && pass "obscura reads a page" || fail "obscura reads a page"
 mkdir -p /tmp/wo && cd /tmp/wo
 out=$(timeout 300 0to1 private venice-glm-flash-uncensored --permission-mode bypassPermissions -p "Use the obscura MCP tools (browser_navigate, then browser_markdown) to open https://example.com. Reply with only the page's main heading, prefixed by ANS-." 2>/dev/null)
-echo "$out" | grep -q "ANS-Example Domain" && pass "a private agent browses with obscura" || { fail "private agent + obscura (got: $(echo "$out" | tail -2))"; }
+echo "$out" | grep -qE "ANS- ?Example Domain" && pass "a private agent browses with obscura" || { fail "private agent + obscura (got: $(echo "$out" | tail -2))"; }
 check "private MCP config lists obscura via its private wrapper" bash -c "jq -e '.mcpServers.obscura.command | endswith(\"obscura-private\")' '$H/private/mcp.json'"
 cd "$HOME"
 

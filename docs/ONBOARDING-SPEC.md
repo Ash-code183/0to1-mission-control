@@ -7,13 +7,16 @@ command. Nothing ever needs a secret pasted into a chat with an AI.
 ## Commands
 | Command | What it does |
 |---|---|
-| `0to1 setup` | Guided first run. Numbered steps ("Step 4 of 12"). Optional steps offer: **Enter** = set up now, **s** = skip for now, **?** = what is this. Re-running resumes: it shows done steps as done and asks only what is missing. |
+| `0to1 setup` | Guided first run. Numbered steps ("Step 4 of 15"). Optional steps offer: **Enter** = set up now, **s** = skip for now, **?** = what is this. Re-running resumes: it shows done steps as done and asks only what is missing. |
 | `0to1 setup --status` | The checklist at any time: each step done / skipped / not needed, with the exact command that finishes it. `--json` for agents. |
 | `0to1 setup --plan --json` | For agents: every step, what it needs (secret names, config keys, bins), whether it is done, and the command to do it. Asks nothing, changes nothing. |
 | `0to1 setup --yes` | Unattended: defaults + env values; optional steps without values are recorded as skipped (never fail). |
 | `0to1 connect` | Lists every integration with its status. |
-| `0to1 connect <service>` | Sets up one integration now (same questions as in setup). Services: `claude`, `tavily`, `exa`, `venice` (alias `cheaptokens`: daily keys), `telegram`, `laptop` (bridge + handoff sync), `tailscale`, `openrouter`, `cursor`, `video`, `autostart`. `--skip` marks it skipped. Values for agents: `--from-env` reads the documented env var names; secrets are never taken from argv. |
+| `0to1 connect <service>` | Sets up one integration now (same questions as in setup). Services: `claude`, `import`, `packs`, `tavily`, `exa`, `obscura`, `venice` (alias `cheaptokens`: daily keys), `telegram`, `laptop` (bridge + handoff sync), `tailscale`, `openrouter`, `cursor`, `video`, `autostart`. `--skip` marks it skipped. Values for agents: `--from-env` reads the documented env var names; secrets are never taken from argv. |
 | `0to1 open` | Prints (and on a laptop opens) the dashboard URL. |
+| `0to1 deploy <user@host>` | Run on the laptop: installs Mission Control on a server (VPS) over SSH. Checks the key login and the prerequisites, copies the app (or `--from-web`), runs `0to1 setup --yes` there with the non-secret basics, offers to save `deploy.host` and to pair the laptop bridge. `--yes` never runs sudo. Secrets never travel through it. See docs/DEPLOY.md. |
+| `0to1 import` | Step 6, guided (same as `0to1 connect import`). `--list [--json]` is read-only. Parts: `--from laptop [--chats] [--dry-run]`, `--private`, `--roles`, `--memory`, `--chats [--session <id>]`, `--undo`. Keys are never arguments. Unattended: `MC_IMPORT=local\|laptop`. See docs/IMPORT.md. |
+| `0to1 packs list\|info\|add\|remove\|update\|private` | Step 8 (guided: `0to1 connect packs`). Community skill packs from their official sources; `--json` for agents. `add --git <url> --ref <tag>` installs your own pack. Unattended: `MC_PACKS=<ids>\|recommended\|none`. See docs/SKILL-PACKS.md. |
 
 State: `<home>/state/setup.json` → `{ steps: { <id>: { status: 'done'|'skipped'|'pending', at } } }`.
 

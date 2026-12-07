@@ -21,9 +21,14 @@ its port can run commands as your user. Every default exists because of this fac
 
 - Keep `server.bind` at `127.0.0.1`.
 - For remote access use **Tailscale Serve** (`sudo tailscale serve --bg 7777`) or an SSH tunnel.
-  Both keep the dashboard inside your private network.
-  Steps: [ONBOARDING.md](ONBOARDING.md#open-the-dashboard-from-another-device).
-- Never use `tailscale funnel`, a public reverse proxy, or an open firewall port.
+  Both keep the dashboard inside your private network. `0to1 connect tailscale` sets up Serve.
+  It runs the installer and each `sudo` command only after your yes in a terminal. Without a
+  terminal it runs nothing and writes a handoff note.
+  Steps: [ONBOARDING.md](ONBOARDING.md#step-12-remote-access-tailscale-optional) and [DEPLOY.md](DEPLOY.md).
+- Never use `tailscale funnel`, a public reverse proxy, or an open firewall port. Mission
+  Control never turns Funnel on. On a server with the bridge module on, `0to1 doctor` fails
+  when Funnel is on.
+- `0to1 deploy` sends no key and no token to the server. You type them there, hidden.
 - On Tailscale, every device and user in your network can open the dashboard. If you share your
   network with other people, limit the server with Tailscale access rules.
 - The browser debugging port that agents use (CDP) is bound to `127.0.0.1` on both machines.
@@ -55,6 +60,10 @@ its port can run commands as your user. Every default exists because of this fac
   and run commands as your user, inside their task folder, without asking. **No** keeps Claude's
   approval prompts: each agent waits on every tool use until you approve it in its dashboard
   terminal. Change it later: `0to1 config set agents.autonomous false`, then `0to1 setup`.
+- **Skill packs and imported agents are third-party instructions.** Agents follow them with your
+  rights. Mission Control installs a pack from its official source, compares a git pack with its
+  pinned commit, and runs no script from it during the install. It does not check a repository
+  that you add yourself. Read a pack before you add it ([SKILL-PACKS.md](SKILL-PACKS.md)).
 - For sessions the dashboard starts, and only those, Mission Control answers Claude's first-run
   questions up front: the first-run wizard, "Do you trust this folder?" (for that session's folder
   only) and the one-time skip-permissions warning. Sessions you start yourself are not touched.
@@ -71,7 +80,9 @@ its port can run commands as your user. Every default exists because of this fac
 What it guarantees:
 - A private chat does not use your Claude login. It has its own config folder with no
   credentials.
-- It loads no hooks, no shared memory and no founder harness. It sends no telemetry.
+- It loads no founder harness and none of your normal hooks. It sends no telemetry.
+- Private chats share one private memory. They can read the shared memory of your normal chats,
+  but a guard blocks every write to it. Turn the read off: `0to1 config set private.readNormalMemory false`.
 - An **egress guard** blocks the Anthropic and Claude hosts and common telemetry hosts.
   It logs every host the chat contacts. Read the log: `0to1 private egress`.
 
@@ -80,6 +91,9 @@ What it does not guarantee:
   not from the provider. Read the provider's data policy. For full control, use your own endpoint.
 - **MCP servers that you add can still reach the internet.** A search tool sends your query to
   its service.
+- **A tool you let into private mode can see the private chat.** This covers the skills and MCP
+  servers of `0to1 import --private` and the packs of `0to1 packs private <id> on`. An MCP server
+  can send what it sees to its own service. Pick only tools you trust.
 - Tools that an agent runs (curl, git, package managers) follow the same guard only when they
   use the proxy settings of the session. Treat a private chat as private talk, not as an
   air-gapped machine.
@@ -98,6 +112,8 @@ What it does not guarantee:
 
 - The server holds an SSH key that can log in to your laptop. Anyone who takes over the server
   can reach the laptop. Protect the server first.
+- The pairing at the end of `0to1 deploy` adds the server's public key to `~/.ssh/authorized_keys`
+  on the laptop. It asks first. To undo it, remove that line.
 - Handoff notes never contain secret values. They contain the command that sets the secret.
 
 ## What never ships

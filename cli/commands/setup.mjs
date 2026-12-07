@@ -489,7 +489,7 @@ async function refresh(ctx, flags) {
 
 export default {
   name: 'setup',
-  summary: 'Set up or repair this install (guided, 12 steps)',
+  summary: 'Set up or repair this install (guided, step by step)',
   usage: '0to1 setup [--yes] [--reconfigure] [--only <step>] [--status [--json]] [--plan --json] [--engine-bin <file>] [--skip-engine] [--refresh]',
   help: [
     '--yes           Ask nothing. Take the values from the environment (list below) or the defaults.',

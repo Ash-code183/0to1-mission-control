@@ -12,7 +12,11 @@ By [0to1.space](https://0to1.space).
 
 - **Chats.** One agent per chat, for questions, research and plans. Each chat is a live terminal.
 - **Tasks.** Coding work in its own git worktree and branch, with a board, a terminal and a diff view.
-- **Crews and roles.** Planner, reviewer, orchestrator, designer and design reviewer. A video crew is optional.
+- **Core roles.** Orchestrator, planner, coder and reviewer. The reviewer runs 7 sub-reviewers in parallel and gives one verdict.
+- **Crews.** Designer and design reviewer. A video crew is optional.
+- **Skill packs.** Community skills for planning, reviews, design and SEO, installed from their official sources when you pick them.
+- **Import.** Your Claude Code skills, agents, plugins, MCP servers and memories work here. Continue past chats in the dashboard.
+- **Remote access.** Open the dashboard from your laptop or phone over Tailscale or an SSH tunnel. The port is never public.
 - **A model per chat.** Your Claude plan by default. Private or cheap models, or another provider, from one menu.
 - **Handoffs.** When an agent needs you (a login, `sudo`, a payment), it writes a note with the exact steps.
 - **Schedules.** Start an agent on a timer: a morning plan, a weekly update, your own prompt.
@@ -26,6 +30,26 @@ By [0to1.space](https://0to1.space).
 You need macOS or Linux, Node.js 22.13 or newer, `git`, `tmux`, and
 [Claude Code](https://claude.com/claude-code) with a Claude account. Setup checks these for
 you and prints the install command for each missing one.
+
+### Laptop or VPS?
+
+Mission Control runs on one machine. Start on the laptop if you are not sure.
+
+| | This laptop | A server (VPS) |
+|---|---|---|
+| Uptime | Agents work while the laptop is on and awake | 24/7 |
+| Cost | Free | About $5 to $20 a month |
+| Reach it from | This laptop only | Your laptop and phone, over a private network |
+| Claude account | Your Claude Code login | A token from `claude setup-token` |
+
+Already on the laptop? One command installs Mission Control on a server over SSH:
+
+```bash
+0to1 deploy <user@host>
+```
+
+It sends no key and no token. You type those on the server afterwards. The full comparison and
+every step: [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ### On your laptop
 
@@ -48,9 +72,10 @@ curl -fsSL https://0to1.space/install.sh | bash
 ```
 
 Setup asks for a Claude token. Make one on a machine that has a browser: `claude setup-token`.
-The dashboard listens on `127.0.0.1` only. To open it from your laptop or phone, use Tailscale
-Serve or an SSH tunnel. **Never open the port to the internet.**
-Steps: [docs/ONBOARDING.md](docs/ONBOARDING.md#open-the-dashboard-from-another-device).
+The dashboard listens on `127.0.0.1` only. To open it from your laptop or phone, run
+`0to1 connect tailscale` on the server. It sets up Tailscale Serve with your consent, or you
+choose an SSH tunnel. **Never open the port to the internet.**
+Steps: [docs/DEPLOY.md](docs/DEPLOY.md#open-the-dashboard-from-your-laptop-or-phone).
 
 ### From a git clone
 
@@ -60,25 +85,43 @@ cd 0to1-mission-control
 bash install.sh --from .
 ```
 
-### The guided setup: 12 steps
+### Already use Claude Code?
 
-`0to1 setup` shows one step at a time ("Step 4 of 12"). Five steps are optional. On an optional
+- **Same machine:** your setup already works. Dashboard agents run with your own `~/.claude`:
+  your skills, agents, rules, `CLAUDE.md`, plugins and MCP servers.
+- **A VPS:** copy the setup from your laptop with `0to1 import --from laptop`. It never replaces
+  a file that exists.
+- **Past chats:** continue a past conversation in the dashboard with `0to1 import --chats`.
+
+```bash
+0to1 import --list     # what Mission Control sees; changes nothing
+0to1 import            # guided: one question per part
+```
+
+Private mode, the role menu and memories: [docs/IMPORT.md](docs/IMPORT.md).
+
+### The guided setup: 15 steps
+
+`0to1 setup` shows one step at a time ("Step 4 of 15"). Nine steps are optional. On an optional
 step, press **Enter** to set it up now, **s** to skip it, or **?** to read what it is.
 
 | # | Step | Required | What happens |
 |---|---|---|---|
 | 1 | Machine | yes | Checks Node.js, git, tmux and Claude Code. Prints install hints |
-| 2 | Basics | yes | Laptop or server, your name, your timezone, the dashboard address |
+| 2 | Basics | yes | This laptop or a server (VPS), your name, your timezone, the dashboard address |
 | 3 | Claude account | yes | Laptop: your normal login. Server: a token from `claude setup-token` |
 | 4 | Autonomy | yes | Let agents work without a click for each action (default: yes) |
 | 5 | Features | yes | Pick the modules. The recommended ones are selected |
-| 6 | Web search | optional | Tavily key (free plan), Exa key, the Obscura fast browser |
-| 7 | Private and cheap models | optional | Venice daily keys, a paid Venice key, or your own endpoint |
-| 8 | Telegram | optional | Control from your phone: bot token, your user ID, the group ID |
-| 9 | Laptop | optional | Laptop bridge and the handoff folder on your desktop |
-| 10 | More models | optional | OpenRouter key, Cursor key |
-| 11 | Start on boot | optional | systemd or launchd |
-| 12 | Finish | yes | Health check, the checklist, the dashboard address, a first chat and a first task |
+| 6 | Your Claude Code setup | optional | Bring in your skills, agents, plugins, MCP servers, memories and past chats |
+| 7 | Web search and browsing | optional | Tavily key (free plan), Exa key, the Obscura fast browser |
+| 8 | Skill packs | optional | Community skill packs from their official sources |
+| 9 | Private and cheap models | optional | Venice daily keys, a paid Venice key, or your own endpoint |
+| 10 | Telegram | optional | Control from your phone: bot token, your user ID, the group ID |
+| 11 | Laptop | optional (server only) | Laptop bridge and the handoff folder on your desktop |
+| 12 | Remote access (Tailscale) | optional (server only) | Guided Tailscale install and `tailscale serve`, or an SSH tunnel. Never public |
+| 13 | More models | optional | OpenRouter key, Cursor key |
+| 14 | Start on boot | optional | systemd or launchd |
+| 15 | Finish | yes | Health check, the checklist, the dashboard address, a first chat and a first task |
 
 You can stop at any time. Run `0to1 setup` again and it asks only for what is missing.
 
@@ -90,8 +133,8 @@ You can stop at any time. Run `0to1 setup` again and it asks only for what is mi
 0to1 connect telegram      # set up one integration now
 ```
 
-Services for `0to1 connect`: `claude`, `tavily`, `exa`, `obscura`, `venice` (alias `cheaptokens`),
-`telegram`, `laptop`, `tailscale`, `openrouter`, `cursor`, `video`, `autostart`.
+Services for `0to1 connect`: `claude`, `import`, `packs`, `tavily`, `exa`, `obscura`, `venice`
+(alias `cheaptokens`), `telegram`, `laptop`, `tailscale`, `openrouter`, `cursor`, `video`, `autostart`.
 
 The full guide, one section per step, with where to get each key and what it costs:
 [docs/ONBOARDING.md](docs/ONBOARDING.md).
@@ -127,15 +170,17 @@ choice at any time with `0to1 setup --reconfigure`.
 |---|---|---|---|
 | `core` | The dashboard: chats, tasks, the model menu, scheduled jobs | always on | Claude token (`claude setup-token`) on a server |
 | `playbook` | Working rules for every agent: verify before "done", stay in scope, plain English | on | none |
-| `roles` | The base prompt for task workers: definition of done, report format | on | none |
+| `roles` | The four core roles: orchestrator (splits a goal into tasks and watches the agents), planner (writes the goal brief), coder (builds from the brief and shows check output), reviewer (7 parallel sub-reviewers, one verdict). Also the base rules for every task agent | on | none |
+| `import` | Brings in your Claude Code setup: skills, agents, plugins, MCP servers, memories, past chats | on | none |
 | `tools` | Web search (Tavily, Exa), current library docs (Context7), browsers (Playwright; optional Obscura) | on | optional: `TAVILY_API_KEY`, `EXA_API_KEY` |
 | `router` | Pick a model per chat or task: your Claude plan, or another provider | on | optional: one key per provider you add |
 | `private` | Private chats on private models through your own key | on | a Venice key (daily or paid) or your own endpoint, to use it |
+| `packs` | Community skill packs from their official sources. Nothing is installed until you pick it | on | none |
 | `handoffs` | When an agent needs you, it writes a note with exact steps | on | none |
 | `ops` | Health checks and alerts: disk, key expiry, low balance, backups | on | none |
 | `memory` | All chats share one memory; a new chat sees what recent chats did | on | none |
 | `telegram` | Run and watch agents from Telegram | off | `TELEGRAM_BOT_TOKEN` |
-| `bridge` | Connects a server install to your laptop: handoff notes, a browser you can see | off | none (SSH key) |
+| `bridge` | Connects a server install to your laptop: handoff notes, a browser you can see. Also the guided Tailscale setup | off | none (SSH key) |
 | `crews-design` | Designer and design-reviewer agents | on | none |
 | `crews-ops` | Skills: plain-English reports, verification gate, second-model review, brand | on | optional: `CURSOR_API_KEY` |
 | `crews-video` | Ten agents that make brand videos. Downloaded only when you ask | off | `VENICE_API_KEY`; optional: `PEXELS_API_KEY`, `PIXABAY_API_KEY`, `GETXAPI_KEY` |
@@ -145,7 +190,7 @@ Every setting and every key: [docs/CONFIG.md](docs/CONFIG.md).
 ## How work flows
 
 ```
-you ──► chat or ticket ──► planner (goal brief) ──► task workers (one worktree each)
+you ──► chat or ticket ──► planner (goal brief) ──► coders (one worktree each)
                                                           │
 you ◄── report: conclusion, then a table ◄── reviewer (7 sub-reviewers) ◄──┘
          (and a handoff note when an agent needs you)
@@ -156,7 +201,7 @@ you ◄── report: conclusion, then a table ◄── reviewer (7 sub-reviewe
 - **Local only.** The dashboard listens on `127.0.0.1`. It can start shells, and it has no
   login. Do not bind it to a public address.
 - **Remote access through Tailscale Serve** or an SSH tunnel. Your devices reach it over your
-  private network.
+  private network. Mission Control never uses Tailscale Funnel, and `0to1 doctor` fails when it is on.
 - **Secrets stay in one place.** `~/.0to1/secrets/*.env`, mode 0600. Values are never printed.
   A key reaches only the processes that need it (three scopes: `core`, `models`, `tools`).
 - **Keys are typed at a hidden prompt.** Not in a chat, not on a command line, not in a handoff note.
@@ -183,7 +228,10 @@ Read the one-page threat model before you put this on a server: [docs/SECURITY.m
 
 ## Docs
 
-- [Onboarding](docs/ONBOARDING.md): the 12 setup steps, every key, first chat and first task
+- [Onboarding](docs/ONBOARDING.md): the 15 setup steps, every key, first chat and first task
+- [Laptop or VPS](docs/DEPLOY.md): `0to1 deploy`, the server, remote access with Tailscale
+- [Bring in your Claude Code setup](docs/IMPORT.md): `0to1 import`
+- [Skill packs](docs/SKILL-PACKS.md): the list, sources and licences, your own packs
 - [Dashboard tour](docs/DASHBOARD.md): every area, with screenshots
 - [AGENTS.md](AGENTS.md): instructions for an AI agent that installs Mission Control for you
 - [Configuration](docs/CONFIG.md): every setting and every secret
