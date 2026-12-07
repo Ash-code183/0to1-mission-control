@@ -103,7 +103,7 @@ function moduleRequirementChecks(ctx, mods) {
   for (const m of mods) {
     for (const b of m.requires?.bins ?? []) {
       const at = ctx.which(b.name);
-      out.push({ module: m.id, name: `${m.id}: needs ${b.name}`, ok: !!at, detail: at || 'not found', fix: at ? undefined : b.help || installHint(b.name, pm) });
+      out.push({ module: m.id, name: `${m.id}: needs ${b.name}`, ok: !!at || !!b.optional, warn: !at && !!b.optional, detail: at || (b.optional ? 'not found (optional)' : 'not found'), fix: at ? undefined : b.help || installHint(b.name, pm) });
     }
     for (const dep of m.requires?.modules ?? []) {
       if (!ids.has(dep)) out.push({ module: m.id, name: `${m.id}: needs module ${dep}`, ok: false, detail: `module ${dep} is off`, fix: '0to1 setup --reconfigure' });

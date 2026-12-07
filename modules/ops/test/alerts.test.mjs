@@ -392,7 +392,10 @@ test('0to1 ops test-alert: sends a test message, or says what to set up', async 
 test('doctor hook: one row per check plus the alert channel', async () => {
   const w = world({ engineUp: false });
   const rows = await doctor(fakeCtx(), sysDeps({ fetch: w.fetch }));
-  assert.deepEqual(rows[0], { name: 'ops: engine', ok: false, detail: 'The dashboard at http://127.0.0.1:18903 does not answer.', fix: '0to1 start' });
+  // runtime checks (dashboard up, services, proxy, runs, jobs) belong to `ops check`, not doctor
+  assert.ok(!rows.some((r) => /^ops: (engine|service|proxy|runs|jobs)/.test(r.name)), 'no runtime rows in doctor');
+  assert.ok(rows.some((r) => r.name === 'ops: disk' && r.ok === true));
+  assert.ok(rows.every((r) => typeof r.warn === 'boolean' || r.name === 'ops: alert channel'));
   assert.ok(rows.every((r) => typeof r.name === 'string' && typeof r.ok === 'boolean' && typeof r.detail === 'string'));
   assert.ok(!rows.some((r) => /runs\./.test(r.name)), 'skipped checks are left out');
   assert.match(rows.at(-1).detail, /Telegram is set up/);

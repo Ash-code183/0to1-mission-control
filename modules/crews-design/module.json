@@ -7,13 +7,35 @@
   "order": 40,
   "requires": {
     "bins": [
-      {"name": "python3", "help": "brew install python / apt install python3"},
-      {"name": "git", "help": "brew install git / apt install git"},
-      {"name": "zip", "help": "brew install zip / apt install zip"}
+      {
+        "name": "python3",
+        "help": "brew install python / apt install python3"
+      },
+      {
+        "name": "git",
+        "help": "brew install git / apt install git"
+      },
+      {
+        "name": "zip",
+        "help": "Only needed to zip a design handoff. brew install zip / apt install zip",
+        "optional": true
+      }
     ],
-    "modules": ["core"]
+    "modules": [
+      "core"
+    ]
   },
-  "claude": {"agents": ["agents/*.md"], "skills": ["skills/*"]},
-  "roles": ["agents/designer.md", "agents/design-reviewer.md"],
+  "claude": {
+    "agents": [
+      "agents/*.md"
+    ],
+    "skills": [
+      "skills/*"
+    ]
+  },
+  "roles": [
+    "agents/designer.md",
+    "agents/design-reviewer.md"
+  ],
   "doctor": "doctor.mjs"
 }

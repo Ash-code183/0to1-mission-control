@@ -105,11 +105,23 @@ if [[ "$MODEL" =~ ^([a-z][a-z0-9-]*):(.+)$ ]] && [ -f "$MC_HOME/providers.json" 
   fi
 fi
 
-# ---- engine sessions: memory settings + worker prompt ----
+# ---- engine sessions: unattended start, memory settings + worker prompt ----
 TASK_ID="${OCTOMUX_TASK_ID:-}"   # engine-internal: set for task agents
+HELPER="$MC_APP/modules/router/lib/shim-helper.mjs"
+ENGINE_SESSION=0
+[ -n "$TASK_ID" ] && ENGINE_SESSION=1
+case "$PWD/" in "$MC_HOME/engine/"*) ENGINE_SESSION=1 ;; esac
 SFILE=""
-if [ -n "$TASK_ID" ] && [ -f "$MC_HOME/memory/settings-task.json" ]; then SFILE="$MC_HOME/memory/settings-task.json"
-else case "$PWD/" in "$MC_HOME/engine/chats/"*) [ -f "$MC_HOME/memory/settings-chat.json" ] && SFILE="$MC_HOME/memory/settings-chat.json" ;; esac
+if [ "$ENGINE_SESSION" = 1 ]; then
+  # A background agent cannot answer the first-run wizard or the folder-trust question: answer them
+  # for this folder only. Never fatal.
+  node "$HELPER" prep-session "$PWD" >/dev/null 2>&1 || true
+  KIND=plain; MEM=""
+  if [ -n "$TASK_ID" ]; then KIND=task; MEM="$MC_HOME/memory/settings-task.json"
+  else case "$PWD/" in "$MC_HOME/engine/chats/"*) KIND=chat; MEM="$MC_HOME/memory/settings-chat.json" ;; esac
+  fi
+  [ -f "$MEM" ] || MEM=""
+  SFILE="$(node "$HELPER" session-settings "$KIND" "$MEM" 2>/dev/null)" || SFILE="$MEM"
 fi
 if [ -n "$SFILE" ]; then
   out=(); prev=""; had=0

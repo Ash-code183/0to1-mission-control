@@ -8,6 +8,7 @@ export const DEFAULTS = {
   owner: { name: '', timezone: '' },
   server: { bind: '127.0.0.1', port: 7777 },
   modules: { enabled: [] },
+  agents: { autonomous: null },            // null = ask during setup; true = no per-action approval
   laptop: { host: '', user: '', handoffDir: '~/Desktop/0to1' },
   telegram: { groupId: '', ownerId: '' },
   private: { provider: 'venice', endpoint: '', defaultModel: '' },

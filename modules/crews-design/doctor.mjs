@@ -18,6 +18,9 @@ export function findPlaywrightCore(home = os.homedir()) {
   return null;
 }
 
+// Needed only for some design steps (handoff zips, screenshots): warn, never fail.
+const OPTIONAL = new Set(['zip']);
+
 export function findChromium(home = os.homedir()) {
   for (const c of [path.join(home, '.cache', 'ms-playwright'), path.join(home, 'Library', 'Caches', 'ms-playwright')]) {
     if (!fs.existsSync(c)) continue;
@@ -31,16 +34,16 @@ export async function doctor(ctx) {
   const out = [];
   for (const bin of ['python3', 'git', 'zip', 'node']) {
     const at = ctx.which(bin);
-    out.push({ name: `design: ${bin}`, ok: !!at, detail: at || 'not found', fix: `Install ${bin} with your package manager.` });
+    out.push({ name: `design: ${bin}`, ok: !!at || OPTIONAL.has(bin), warn: !at && OPTIONAL.has(bin), detail: at || (OPTIONAL.has(bin) ? 'not found (only needed to zip a design handoff)' : 'not found'), fix: `Install ${bin} with your package manager.` });
   }
   const pw = findPlaywrightCore();
   out.push({
-    name: `design: playwright-core ${PW_VERSION}`, ok: !!pw, detail: pw ? 'found' : 'not in the npx cache',
+    name: `design: playwright-core ${PW_VERSION}`, ok: true, warn: !pw, detail: pw ? 'found' : 'not in the npx cache',
     fix: `npx -y playwright-core@${PW_VERSION} --version`,
   });
   const cr = findChromium();
   out.push({
-    name: 'design: Chromium for screenshots', ok: !!cr, detail: cr ? 'found' : 'no cached Chromium',
+    name: 'design: Chromium for screenshots', ok: true, warn: !cr, detail: cr ? 'found' : 'no cached Chromium',
     fix: `npx -y playwright@${PW_VERSION} install chromium`,
   });
   const host = ctx.get('laptop.host');

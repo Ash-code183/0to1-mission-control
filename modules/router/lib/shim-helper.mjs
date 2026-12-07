@@ -6,6 +6,7 @@
 // Output of `resolve` holds a key value. Only the shim reads it; it is never logged.
 import { paths } from '../../../cli/lib/paths.mjs';
 import { resolveRoute, writeMergedSettings, RouteError } from './providers.mjs';
+import { prepSession, sessionSettings } from './session.mjs';
 
 const [cmd, a, b] = process.argv.slice(2);
 try {
@@ -15,8 +16,12 @@ try {
     process.stdout.write(lines.join('\n') + '\n');
   } else if (cmd === 'merge-settings') {
     process.stdout.write(writeMergedSettings(a, b, paths()) + '\n');
+  } else if (cmd === 'prep-session') {
+    prepSession(a || process.cwd());
+  } else if (cmd === 'session-settings') {
+    process.stdout.write(sessionSettings(a || 'plain', b || '', paths().state) + '\n');
   } else {
-    console.error('usage: shim-helper.mjs resolve <provider> <alias> | merge-settings <ours> <theirs>');
+    console.error('usage: shim-helper.mjs resolve <provider> <alias> | merge-settings <ours> <theirs> | prep-session <cwd> | session-settings <kind> [memory-file]');
     process.exit(64);
   }
 } catch (err) {

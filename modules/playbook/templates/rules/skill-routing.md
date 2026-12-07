@@ -11,7 +11,6 @@ If a row names a skill or tool that this machine does not have, say so and use t
 | Split work across parallel agents | `0to1 task create …`, `0to1 add-agent --task <id> …` |
 | Review a diff or a task branch | reviewer agent (7 parallel sub-reviewers) |
 | Second-model review, or a non-Claude model, or Claude usage is high | `dispatch-cursor` (needs Cursor) |
-| A hard-to-reverse decision; stress-test a plan, a design or an idea | `llm-council` |
 | Security review | Only on risky diffs (auth, secrets, payments, shell, network, uploads) |
 | Commits, branches, issues, pull requests | `github` skill + `gh` CLI |
 | New brand: name, identity, landing page; audit an existing brand | `brand-studio` |

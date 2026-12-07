@@ -49,8 +49,14 @@ check "private status healthy" bash -c "0to1 private status | grep -qiE 'up|heal
 
 section "private model, headless (no Claude account at all)"
 mkdir -p /tmp/w && cd /tmp/w
-out=$(timeout 240 0to1 private venice-glm-flash-uncensored -p "Reply with exactly the text E2E-PRIVATE-OK and nothing else." 2>/tmp/priv.err)
-echo "$out" | grep -q "E2E-PRIVATE-OK" && pass "private headless run answers" || { fail "private headless run (got: $(echo "$out" | head -3))"; tail -15 /tmp/priv.err; }
+priv_run() { timeout 240 0to1 private venice-glm-flash-uncensored -p "Reply with exactly the text E2E-PRIVATE-OK and nothing else." 2>>/tmp/priv.err; }
+out=$(priv_run)
+if echo "$out" | grep -q "E2E-PRIVATE-OK"; then pass "private headless run answers (first try)"
+else
+  echo "first try failed: $(echo "$out" | head -2)"; echo "----- proxy log (tail) -----"; tail -40 "$H"/private/proxy/*.log 2>/dev/null; echo "----------------------------"
+  sleep 10; out=$(priv_run)
+  echo "$out" | grep -q "E2E-PRIVATE-OK" && fail "private headless run failed on the FIRST request, retry worked (startup race)" || { fail "private headless run (got: $(echo "$out" | head -3))"; tail -15 /tmp/priv.err; echo "----- proxy log (tail) -----"; tail -60 "$H"/private/proxy/*.log 2>/dev/null; }
+fi
 0to1 private egress 200 > /tmp/egress.log 2>&1
 check "egress log exists" test -s /tmp/egress.log
 check "egress: no Anthropic host was allowed" bash -c "! grep -E 'ALLOW' /tmp/egress.log | grep -qiE 'anthropic|claude\.(ai|com)|statsig|sentry'"
@@ -80,7 +86,8 @@ if [ -n "$sess" ]; then
   tm send-keys -t "$sess" "Reply with exactly the text E2E-CHAT-OK and nothing else." Enter
   if wait_for 150 bash -c "tmux -S '$SOCK' capture-pane -p -t '$sess' -S -200 | grep -v 'Reply with exactly' | grep -q 'E2E-CHAT-OK'"; then pass "private chat answers in the dashboard terminal"
   else fail "private chat did not answer"; echo "----- pane -----"; pane "$sess" | tail -40; echo "----------------"; fi
-  check "chat folder pinned private (sticky)" bash -c "ls '$H/private/sticky.d' | grep -q ."
+  if ls "$H/private/sticky.d" 2>/dev/null | grep -q .; then pass "chat folder pinned private (sticky)"
+  else fail "chat folder pinned private (sticky)"; echo "sticky.d: $(ls -la "$H/private/sticky.d" 2>&1 | tail -n +2)"; echo "private dir: $(ls -la "$H/private" 2>&1 | tail -n +2)"; echo "claude processes:"; ps -eo args | grep -E '[c]laude|[0]to1.mjs private' | cut -c1-300; fi
 fi
 
 section "task on a provider model (worktree, worker prompt, memory hook)"
@@ -100,7 +107,11 @@ else
   ts=$(tm list-sessions -F '#S' 2>/dev/null | grep -F "$tid" | head -1); [ -n "$ts" ] && { echo "----- task pane -----"; pane "$ts" | tail -40; echo "---------------------"; }
 fi
 check "task agent got the worker prompt" bash -c "ps -eo args | grep -F 'append-system-prompt' | grep -qi 'definition of done\\|done'"
-check "task agent got the memory settings" bash -c "ps -eo args | grep -F 'settings-task.json' | grep -v grep | grep -q ."
+# The engine passes its own --settings; the shim merges ours into a session-settings / merged file.
+SFILES=$(ps -eo args | grep -F "$tid" -m0 >/dev/null; ps -eo args | grep -oE -- "--settings[= ][^ ]+" | sed -E 's/--settings[= ]//' | sort -u)
+if [ -n "$SFILES" ] && echo "$SFILES" | xargs -r cat 2>/dev/null | grep -q 'session-start.mjs'; then pass "task agent got the memory settings (merged --settings has the memory hook)"
+else fail "task agent got the memory settings"; echo "settings files seen: $SFILES"; ps -eo args | grep -E '[c]laude' | cut -c1-300; fi
+check "session settings skip the bypass-mode warning" bash -c "echo \"$SFILES\" | xargs -r cat 2>/dev/null | grep -q skipDangerousModePermissionPrompt"
 check "memory hook prints valid JSON" bash -c "node \"$H/app/modules/memory/hooks/session-start.mjs\" --kind chat --home \"$H\" </dev/null | jq -e '.hookSpecificOutput.hookEventName == \"SessionStart\"'"
 
 section "handoffs, ops, memory, doctor, backup"

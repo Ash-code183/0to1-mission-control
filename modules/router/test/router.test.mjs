@@ -219,10 +219,14 @@ test('memory: --settings injected for chats and tasks, merged when one is alread
 
   // outside a chat folder and without a task: nothing added
   assert.deepEqual(sb.run(['-p', 'x']).args, ['-p', 'x']);
-  // chat folder
-  assert.deepEqual(sb.run(['-p', 'x'], { cwd: chat }).args, ['--settings', chatFile, '-p', 'x']);
+  // chat folder: a session-settings file = base (skip the bypass-mode warning) + the chat memory settings
+  const sessChat = path.join(sb.home, 'state', 'session-settings-chat.json');
+  assert.deepEqual(sb.run(['-p', 'x'], { cwd: chat }).args, ['--settings', sessChat, '-p', 'x']);
+  assert.deepEqual(JSON.parse(fs.readFileSync(sessChat, 'utf8')), { skipDangerousModePermissionPrompt: true, ...ours });
   // task (engine sets the task id)
-  assert.deepEqual(sb.run(['-p', 'x'], { extraEnv: { [TASK_VAR]: 't1' } }).args, ['--settings', taskFile, '-p', 'x']);
+  const sessTask = path.join(sb.home, 'state', 'session-settings-task.json');
+  assert.deepEqual(sb.run(['-p', 'x'], { extraEnv: { [TASK_VAR]: 't1' } }).args, ['--settings', sessTask, '-p', 'x']);
+  assert.deepEqual(JSON.parse(fs.readFileSync(sessTask, 'utf8')), { skipDangerousModePermissionPrompt: true, env: { TASK: '1' } });
 
   // caller already passes --settings (a file): merged file replaces it
   const theirsFile = path.join(sb.root, 'theirs.json');
@@ -237,6 +241,7 @@ test('memory: --settings injected for chats and tasks, merged when one is alread
   assert.deepEqual(merged.hooks.Stop.map((h) => h.hooks[0].command), ['mem-stop', 'engine-stop']);
   assert.equal(merged.hooks.PreToolUse.length, 1);
   assert.deepEqual(merged.permissions.allow, ['Bash']); // not a hooks array: theirs wins
+  assert.equal(merged.skipDangerousModePermissionPrompt, true);
   assert.equal(fs.statSync(m.args[1]).mode & 0o777, 0o600);
   // same input → same file (no pile-up); JSON string form and --settings= form work too
   assert.equal(sb.run(['--settings', theirsFile, '-p', 'x'], { cwd: chat }).args[1], m.args[1]);
@@ -259,18 +264,21 @@ test('worker prompt: appended for tasks only; combined with provider routing', (
   fs.writeFileSync(path.join(app2, 'modules', 'roles', 'worker.md'), text + '\n');
   const e = { MC_APP: app2 };
   assert.deepEqual(sb.run(['-p', 'x'], { extraEnv: e }).args, ['-p', 'x']); // no task id
+  // a task session always gets the session settings (unattended start), even without memory
+  const sessTask = path.join(sb.home, 'state', 'session-settings-task.json');
   const t = sb.run(['-p', 'x'], { extraEnv: { ...e, [TASK_VAR]: 't9' } });
-  assert.deepEqual(t.args, ['--append-system-prompt', text, '-p', 'x']);
+  assert.deepEqual(t.args, ['--append-system-prompt', text, '--settings', sessTask, '-p', 'x']);
   // caller already has an appended prompt: ours goes first, in the same flag
   const both = sb.run(['--append-system-prompt', 'engine text', '-p', 'x'], { extraEnv: { ...e, [TASK_VAR]: 't9' } });
-  assert.deepEqual(both.args, ['--append-system-prompt', `${text}\n\nengine text`, '-p', 'x']);
+  assert.deepEqual(both.args, ['--settings', sessTask, '--append-system-prompt', `${text}\n\nengine text`, '-p', 'x']);
   // with a provider model and task memory at once
   addProvider(sb);
   fs.mkdirSync(path.join(sb.home, 'memory'), { recursive: true });
   const taskFile = path.join(sb.home, 'memory', 'settings-task.json');
   fs.writeFileSync(taskFile, '{}');
   const all = sb.run(['--model', 'mesh:flash', '-p', 'x'], { extraEnv: { ...e, [TASK_VAR]: 't9' } });
-  assert.deepEqual(all.args, ['--append-system-prompt', text, '--settings', taskFile, '--model', 'deepseek/deepseek-flash', '-p', 'x']);
+  assert.deepEqual(all.args, ['--append-system-prompt', text, '--settings', sessTask, '--model', 'deepseek/deepseek-flash', '-p', 'x']);
+  assert.ok(fs.existsSync(taskFile));
   assert.equal(all.env.ANTHROPIC_AUTH_TOKEN, SECRET);
 });
 

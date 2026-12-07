@@ -5,7 +5,7 @@ import path from 'node:path';
 import { validateManifest } from '../../../cli/lib/manifest.mjs';
 
 const MOD = path.resolve(import.meta.dirname, '..');
-const SKILLS = ['brand-studio', 'dispatch-cursor', 'explaining-like-karpathy', 'feedback-harness', 'github', 'llm-council'];
+const SKILLS = ['brand-studio', 'dispatch-cursor', 'explaining-like-karpathy', 'feedback-harness'];
 
 function walk(dir, out = []) {
   for (const f of fs.readdirSync(dir)) {
