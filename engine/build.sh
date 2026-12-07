@@ -151,8 +151,13 @@ for t in "${RESOLVED[@]}"; do
   step "compile $t"
   out="$DIST/mc-engine-$t"
   rm -f "$out" "$out.sha256"
-  (cd "$SRC" && bun build --compile --minify "--target=bun-$t" bin/main.js --outfile "$out")
+  # Pin NODE_ENV. The minifier inlines process.env.NODE_ENV at build time; without this the value
+  # comes from the build shell, and a build from a shell with no NODE_ENV takes the upstream
+  # development branch (logs under the binary's own virtual path) and crashes on start with
+  # "EACCES: mkdir '/$bunfs'". v0.2.0's CI build shipped with exactly that bug.
+  (cd "$SRC" && NODE_ENV=production bun build --compile --minify --define 'process.env.NODE_ENV="production"' "--target=bun-$t" bin/main.js --outfile "$out")
   [ -s "$out" ] || die "no binary at $out"
+  node "$ENGINE_DIR/check-build.mjs" "$out" || die "$out is not a production build"
   chmod 755 "$out"
   (cd "$DIST" && echo "$(sha256_of "mc-engine-$t")  mc-engine-$t" > "mc-engine-$t.sha256")
   echo "  $(du -h "$out" | cut -f1)  $(cat "$out.sha256")"

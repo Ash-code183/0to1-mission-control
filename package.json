@@ -1,6 +1,6 @@
 {
   "name": "@0to1/mission-control",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Run a company of Claude Code agents on your own laptop or server: dashboard, agent crews, model router, private mode, handoffs, Telegram and ops.",
   "license": "MIT",
   "type": "module",
