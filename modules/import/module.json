@@ -1,0 +1,14 @@
+{
+  "id": "import",
+  "title": "Your Claude Code setup",
+  "description": "Brings in what you already use in Claude Code: skills, agents, plugins, MCP servers, memories and past chats.",
+  "default": true,
+  "required": false,
+  "order": 15,
+  "requires": {
+    "bins": [{"name": "claude", "help": "Install Claude Code: https://claude.com/claude-code"}],
+    "secrets": [],
+    "modules": ["core"]
+  },
+  "commands": ["cli.mjs"]
+}

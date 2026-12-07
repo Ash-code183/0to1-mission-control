@@ -1,5 +1,6 @@
 // Engine binary install, the engine plugin manifest, and role links into the engine runtime.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { ENGINE_BIN } from '../../lib/paths.mjs';
 import { ensureDir, writeAtomic, readJson, writeJson } from '../../lib/fsutil.mjs';
@@ -118,7 +119,16 @@ export function linkRoles(p, mods, app) {
       let st = null;
       try { st = fs.lstatSync(link); } catch { /* free */ }
       if (st) {
-        if (!st.isSymbolicLink()) { res.skipped.push({ link, reason: 'a file with this name exists' }); continue; }
+        if (!st.isSymbolicLink()) {
+          // rolesOverride (the roles module): our role file is the source of truth for the engine's own
+          // role of the same name. Keep the engine's original next to it (<name>.engine.md) for rollback.
+          if (!m.rolesOverride) { res.skipped.push({ link, reason: 'a file with this name exists' }); continue; }
+          const keep = link.replace(/\.md$/, '.engine.md');
+          if (!fs.existsSync(keep)) fs.renameSync(link, keep); else fs.unlinkSync(link);
+          fs.symlinkSync(src, link);
+          res.linked.push(link);
+          continue;
+        }
         const cur = path.resolve(dir, fs.readlinkSync(link));
         if (cur === src) { res.kept.push(link); continue; }
         if (!isInside(cur, app)) { res.skipped.push({ link, reason: 'link points outside the app' }); continue; }
@@ -127,8 +137,47 @@ export function linkRoles(p, mods, app) {
       fs.symlinkSync(src, link);
       res.linked.push(link);
     }
+    linkUserRoles(p, dir, res);
   }
   return res;
+}
+
+/** The user's own agents: ~/.claude/agents (the same folder that lib/links.mjs links into). */
+export const userAgentsDir = () => path.join(os.homedir(), '.claude', 'agents');
+
+/**
+ * The agents the user chose with `0to1 import --roles` (config roles.userAgents, names only):
+ * link ~/.claude/agents/<name>.md into one runtime role folder. Runs after the module roles, so an
+ * engine role or a module role of the same name always wins: a name that is taken is skipped, never
+ * replaced. Links to agents that are no longer chosen are removed.
+ */
+function linkUserRoles(p, dir, res) {
+  const from = userAgentsDir();
+  let names = [];
+  try { names = readJson(p.config, {})?.roles?.userAgents ?? []; } catch { /* a broken config: no user roles */ }
+  if (!Array.isArray(names)) names = [];
+  const want = new Map(names.filter((n) => typeof n === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(n) && !n.endsWith('.engine')).map((n) => [`${n}.md`, path.join(from, `${n}.md`)]));
+  let present = [];
+  try { present = fs.readdirSync(dir); } catch { return; }
+  for (const base of present) {
+    const link = path.join(dir, base);
+    try {
+      if (fs.lstatSync(link).isSymbolicLink() && path.dirname(path.resolve(dir, fs.readlinkSync(link))) === from && !want.has(base)) fs.unlinkSync(link);
+    } catch { /* gone */ }
+  }
+  for (const [base, src] of want) {
+    const link = path.join(dir, base);
+    if (!fs.existsSync(src)) { res.skipped.push({ link, reason: 'agent file missing' }); continue; }
+    let st = null;
+    try { st = fs.lstatSync(link); } catch { /* free */ }
+    if (st) {
+      if (st.isSymbolicLink() && path.resolve(dir, fs.readlinkSync(link)) === src) res.kept.push(link);
+      else res.skipped.push({ link, reason: 'a role with this name exists' });
+      continue;
+    }
+    fs.symlinkSync(src, link);
+    res.linked.push(link);
+  }
 }
 
 export function isInside(file, dir) {

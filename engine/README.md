@@ -83,6 +83,8 @@ container. The upstream tests also start tmux; run them in CI or in a container.
 | `0007-version` | Version `1.6.2-mc.1`, so the runtime unpacks into its own `runtime/1.6.2-mc.1/`. |
 | `0008-test-sidebar-classes` | Two upstream sidebar test assertions updated for the redesign in 0004. |
 | `0009-optional-skip-home-install` | `MC_ENGINE_SKIP_HOME_INSTALL=1` keeps `start` inside the engine root. Unset = upstream behaviour. |
+| `0010-claude-bin-override` | `MC_CLAUDE_BIN` (an absolute path) pins the `claude` program that agent terminals run. Unset = `claude` from PATH. |
+| `0011-chat-resume` | `POST /api/chats` accepts `resume_session_id` (a uuid) with `cwd`. The chat launches with `--resume <id> --fork-session` after the normal command, so Claude loads the old history into the new session id and the original transcript is not changed. The response carries `resumed_from`. Used by `0to1 import --chats`. |
 
 The patch files use a neutral author (`0to1 Mission Control`). Keep it that way: `scripts/scrub-check.sh`
 checks this folder for personal data.

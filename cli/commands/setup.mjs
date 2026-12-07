@@ -8,7 +8,7 @@ import { loadModules, enabledModules } from '../lib/manifest.mjs';
 import { DEFAULTS, getKey, parseValue } from '../lib/config.mjs';
 import { log, color } from '../lib/log.mjs';
 import { parseFlags } from './lib/args.mjs';
-import { ensureHome, appVersion, kindOf, loadSetupState, saveSetupState } from './lib/home.mjs';
+import { ensureHome, appVersion, kindOf, machineKind, loadSetupState, saveSetupState } from './lib/home.mjs';
 import { checkPrereqs } from './lib/prereqs.mjs';
 import { installEngine, releaseUrl } from './lib/enginefile.mjs';
 import { installedMode } from './lib/svc.mjs';
@@ -120,6 +120,13 @@ function warnOpenBind() {
   log.warn('Safer: keep 127.0.0.1 and use an SSH tunnel or a private network (VPN).');
 }
 
+/** The first question of setup: where the dashboard runs. One line per choice. */
+export const WHERE_LINES = [
+  'laptop   This laptop — the dashboard runs while this machine is on',
+  'server   A server (VPS) — runs 24/7, reach it from your laptop or phone',
+];
+export const DEPLOY_HINT = 'Want it on a VPS instead? From this laptop run: 0to1 deploy <user@host>';
+
 async function stepBasics(s, { force }) {
   const { ctx, state } = s;
   const fresh = force || !state.basicDone;
@@ -131,11 +138,16 @@ async function stepBasics(s, { force }) {
   };
   let user = '';
   try { user = os.userInfo().username; } catch { /* no passwd entry */ }
-  if (fresh && ctx.isInteractive()) console.log('  A laptop is a machine you sit at. A server runs without a screen, and you reach it from your laptop.');
   if (fresh || envSet('MC_MACHINE')) {
     let kind = kindOf(ctx); // a valid MC_MACHINE wins, then the saved answer, then what the machine looks like
-    if (fresh && ctx.isInteractive() && !envSet('MC_MACHINE')) kind = await ctx.ask('Is this machine a laptop or a server?', { default: kind, choices: ['laptop', 'server'] });
+    if (fresh && ctx.isInteractive() && !envSet('MC_MACHINE')) {
+      console.log('  Where does Mission Control run?');
+      for (const l of WHERE_LINES) console.log(`    ${l}`);
+      kind = await ctx.ask('This laptop or a server (VPS)?', { default: kind, choices: ['laptop', 'server'] });
+    }
     if (kind !== ctx.get('machine.kind')) ctx.set('machine.kind', kind);
+    // The user sits at a laptop and keeps it there: say once how to move to a VPS.
+    if (fresh && kind === 'laptop' && machineKind({ DISPLAY: process.env.DISPLAY, WAYLAND_DISPLAY: process.env.WAYLAND_DISPLAY }, ctx.platform) === 'laptop') console.log(`  ${DEPLOY_HINT}`);
   }
   await field('owner.name', 'Your name', 'MC_OWNER_NAME', cfg.owner.name || user);
   await field('owner.timezone', 'Your timezone', 'MC_TIMEZONE', cfg.owner.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');

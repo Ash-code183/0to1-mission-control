@@ -13,6 +13,27 @@ export const SERVERS = [
   { name: 'obscura', title: 'Obscura fast browser', bin: 'obscura', privateBin: 'obscura-private', args: ['mcp'] },
 ];
 
+/**
+ * Optional servers. `optIn: true`: setup never registers them. A user adds one by name with
+ * `0to1 packs add <pack>` (see modules/packs). They are not part of SERVERS, so private mode does
+ * not get them either.
+ *   rea        pinned npm package, started with npx (same command as its own plugin manifest: `rea-agents mcp`).
+ *              Its tool descriptions are very large (about 115,000 tokens in every chat).
+ *   coingecko  the hosted, keyless CoinGecko MCP endpoint (read-only market data).
+ */
+export const OPTIONAL_SERVERS = [
+  { name: 'rea', title: 'REA reverse engineering tools', pkg: 'rea-agents@7.0.0', args: ['mcp'], optIn: true, private: false, promptTokens: 115000 },
+  { name: 'coingecko', title: 'CoinGecko market data', url: 'https://mcp.api.coingecko.com/mcp', transport: 'http', optIn: true, private: false },
+];
+
+export const findOptional = (name) => OPTIONAL_SERVERS.find((s) => s.name === name) ?? null;
+
+/** Arguments for `claude`: register one optional server for the user. No key is involved. */
+export function optionalAddArgs(server) {
+  if (server.url) return ['mcp', 'add', '--scope', 'user', '--transport', server.transport || 'http', server.name, server.url];
+  return ['mcp', 'add', '--scope', 'user', server.name, '--', 'npx', '-y', server.pkg, ...(server.args ?? [])];
+}
+
 /** A bin server is usable only once its program is installed in <home>/bin. */
 export const binInstalled = (server, home) => !server.bin || fs.existsSync(path.join(home, 'bin', server.bin));
 

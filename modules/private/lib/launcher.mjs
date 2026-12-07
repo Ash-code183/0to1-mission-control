@@ -11,9 +11,11 @@
 // We do NOT pass --bare: it removes the Task tool (no subagents). The layers above keep the session private.
 import fs from 'node:fs';
 import net from 'node:net';
+import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { privateSkillDirs } from '../../packs/lib/install.mjs';
 import { ensureDir, readJson, writeJson } from '../../../cli/lib/fsutil.mjs';
 import { enabledModules } from '../../../cli/lib/manifest.mjs';
 import { proxyUrl, masterKey } from './proxy.mjs';
@@ -175,6 +177,7 @@ export async function mcpServers(ctx) {
     const user = readJson(path.join(ctx.paths.private, 'mcp.servers.json'), {});
     servers = user.mcpServers ?? user;
   }
+  servers = { ...(await importedMcp(ctx)), ...(servers ?? {}) }; // on a name clash, ours wins
   const out = {};
   for (const [name, s] of Object.entries(servers ?? {})) {
     if (!s || s.private === false) continue;
@@ -183,6 +186,23 @@ export async function mcpServers(ctx) {
     out[name] = rest.command && (withTools || secrets?.length) && !wrapped ? { ...rest, ...viaTools(rest.command, rest.args), env: { ...rest.env, MC_HOME: ctx.paths.root } } : rest;
   }
   return out;
+}
+
+/**
+ * The user's own MCP servers chosen with `0to1 import --private` (config private.importedMcp, names
+ * only). The definitions come from the user's Claude Code config at launch time; secret values are
+ * left out and reach the server through `0to1 with-tools`. No import module, or no choice: {}.
+ */
+async function importedMcp(ctx) {
+  const names = ctx.get('private.importedMcp') ?? [];
+  const mod = path.join(ctx.app, 'modules', 'import', 'lib', 'private-hook.mjs');
+  if (!Array.isArray(names) || !names.length || !fs.existsSync(mod)) return {};
+  try {
+    return (await import(pathToFileURL(mod).href)).privateMcp(names, { home: os.homedir() });
+  } catch (err) {
+    ctx.log.warn(`imported MCP servers not loaded (${err.message})`);
+    return {};
+  }
 }
 
 export async function writeMcpConfig(ctx) {
@@ -223,6 +243,16 @@ export function syncSkills(ctx) {
       }
     }
   }
+  // The user's own skills chosen with `0to1 import --private` (names only). A module skill of the same name wins.
+  for (const name of ctx.get('private.importedSkills') ?? []) {
+    const dir = path.join(os.homedir(), '.claude', 'skills', String(name));
+    if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(String(name)) || want.has(name) || !fs.existsSync(path.join(dir, 'SKILL.md'))) continue;
+    want.set(name, dir);
+  }
+  // Skill packs the user turned on for private mode (`0to1 packs private <id> on`). Module skills win.
+  try {
+    for (const s of privateSkillDirs(ctx)) if (!want.has(s.name) && (!deny.has(s.name) || allow.has(s.name))) want.set(s.name, s.dir);
+  } catch (err) { ctx.log?.warn?.(`private skill packs not linked: ${err.message}`); }
   for (const name of fs.readdirSync(skillsDir)) {
     const link = path.join(skillsDir, name);
     if (fs.lstatSync(link).isSymbolicLink() && want.get(name) !== fs.readlinkSync(link)) fs.unlinkSync(link);

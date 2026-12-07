@@ -340,7 +340,7 @@ test('status, setup and doctor work offline and without a laptop', async () => {
   assert.match(none.log.lines[0], /0to1 bridge pair/);
   assert.deepEqual(await setup(none), { paired: false });
   const rows = await doctor(none, { run: fakeRun() });
-  assert.ok(rows.every((r) => r.name.startsWith('bridge: ')));
+  assert.ok(rows.every((r) => /^(bridge|remote): /.test(r.name)), 'bridge rows, and on a server the remote-access rows');
   assert.equal(rows.at(-1).fix, '0to1 bridge pair');
 
   const ctx = tmpCtx();

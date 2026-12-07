@@ -11,7 +11,9 @@ export const DEFAULTS = {
   agents: { autonomous: null },            // null = ask during setup; true = no per-action approval
   laptop: { host: '', user: '', handoffDir: '~/Desktop/0to1' },
   telegram: { groupId: '', ownerId: '' },
-  private: { provider: 'venice', endpoint: '', defaultModel: '' },
+  private: { provider: 'venice', endpoint: '', defaultModel: '', readNormalMemory: true, importedSkills: [], importedMcp: [], packs: [] },
+  packs: { enabled: [] },
+  roles: { userAgents: [] },
   memory: { shared: true, roster: 10, summarize: 'haiku' },
   ops: { diskAlertPct: 85, keyExpiryAlertHours: 3, keyLowBalancePct: 20, healthIntervalSec: 300 },
 };

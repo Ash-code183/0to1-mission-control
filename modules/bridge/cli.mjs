@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ensureDir, readJson, writeAtomic, writeJson } from '../../cli/lib/fsutil.mjs';
 import * as B from './lib/bridge.mjs';
+import * as T from './lib/tailscale.mjs';
 
 const USAGE = `0to1 bridge pair [--handoff]        set the laptop and test the connection
 0to1 bridge status                  show the connection, the tunnel and the last sync
@@ -31,11 +32,33 @@ export function pairHandoffText(l, platform = process.platform) {
   ].join('\n');
 }
 
+/** Devices on the tailnet, names only. Empty when Tailscale is not installed or not connected. */
+export function pairPeers(run) {
+  if (run(T.versionArgv(), { timeoutMs: 8000 }).code !== 0) return [];
+  const r = run(T.statusArgv(), { timeoutMs: 8000 });
+  const st = T.parseStatus(r.code === 0 ? r.stdout : '');
+  return st.running ? st.peers.filter((p) => p.dnsName) : [];
+}
+/** "2" → the tailnet name of the second device in the list; anything else → null. */
+export function pickPeer(peers, answer) {
+  const a = String(answer ?? '').trim();
+  return /^\d+$/.test(a) && peers[Number(a) - 1] ? peers[Number(a) - 1].dnsName : null;
+}
+
 async function pair(ctx, flags, run) {
   const cur = B.laptopConfig(ctx.config);
   ctx.log.info('Pair this machine with your laptop. It needs SSH login to the laptop without a password (a key).');
   const one = (label, key, def, check) => ctx.ask(label, { default: def, env: key, validate: check });
-  const host = await one('Laptop host name or address', 'MC_LAPTOP_HOST', cur.host, (v) => B.validateConfig({ ...cur, host: v, user: '' }).find((e) => e.includes('laptop.host')) || '');
+  const hostCheck = (v) => B.validateConfig({ ...cur, host: v, user: '' }).find((e) => e.includes('laptop.host')) || '';
+  // With Tailscale up, offer the devices of the private network by name. A number picks one.
+  const peers = ctx.isInteractive() ? pairPeers(run) : [];
+  if (peers.length) {
+    ctx.log.info('Devices on your Tailscale network:');
+    peers.forEach((p, i) => ctx.log.info(`  ${i + 1}. ${p.name}${p.os ? ` (${p.os})` : ''}${p.online ? '' : ' · offline'}`));
+  }
+  const typed = await one(peers.length ? 'Laptop: a number from the list, or a host name' : 'Laptop host name or address', 'MC_LAPTOP_HOST', cur.host,
+    (v) => (pickPeer(peers, v) ? '' : hostCheck(v)));
+  const host = pickPeer(peers, typed) ?? typed;
   const user = await one('User name on the laptop (empty = same as here)', 'MC_LAPTOP_USER', cur.user, (v) => B.validateConfig({ ...cur, host: 'x', user: v }).find((e) => e.includes('laptop.user')) || '');
   const handoffDir = await one('Folder on the laptop for handoff files', 'MC_LAPTOP_HANDOFF_DIR', cur.handoffDir, (v) => B.validateConfig({ ...cur, host: 'x', user: '', handoffDir: v }).find((e) => e.includes('handoffDir')) || '');
   const l = { ...cur, host, user, handoffDir };

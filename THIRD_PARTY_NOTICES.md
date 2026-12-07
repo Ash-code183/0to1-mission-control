@@ -48,6 +48,27 @@ These are not part of this repository. Setup downloads them only after you say y
 | MCP servers for Tavily, Exa and Context7 | `tools` module | See each project |
 | Obscura (https://github.com/h4ckf0r0day/obscura), an optional headless browser for agents. Not vendored: `0to1 connect obscura` downloads the pinned release, or its official Docker image | `tools` module, private mode | Apache-2.0 |
 
+### Optional skill packs
+
+`0to1 packs add <id>` installs these from their own sources (a Claude Code plugin marketplace, or a
+git repository at a pinned tag or commit). None of them is in this repository. Details: `docs/SKILL-PACKS.md`.
+
+| Project | Pack id | Licence |
+|---|---|---|
+| Superpowers (https://github.com/obra/superpowers), through the marketplace https://github.com/anthropics/claude-plugins-official | `superpowers` | MIT |
+| Claude Code plugins by Anthropic (https://github.com/anthropics/claude-plugins-official) | `frontend-design`, `code-review`, `commit-commands`, `claude-md-management` | Apache-2.0 |
+| Agent Skills by Addy Osmani (https://github.com/addyosmani/agent-skills) | `agent-skills` | MIT |
+| Knowledge work plugins by Anthropic (https://github.com/anthropics/knowledge-work-plugins) | `product-management` | Apache-2.0 |
+| gstack (https://github.com/garrytan/gstack) | `gstack` | MIT |
+| Upstash skills (https://github.com/upstash/skills) | `upstash` | MIT |
+| REA, Reverse Engineer Anything (https://github.com/morluto/rea) | `reverse-engineer-anything`, `rea-mcp` (npm package `rea-agents`) | MIT. The package bundles tools with their own licences |
+| Impeccable (https://github.com/pbakaus/impeccable, https://impeccable.style) | `impeccable` | Apache-2.0 |
+| Layers skills (https://github.com/jamiemill/layers-skills) | `layers` | MIT |
+| Claude SEO (https://github.com/AgriciDaniel/claude-seo) | `claude-seo` | MIT |
+| last30days (https://github.com/mvanhorn/last30days-skill) | `last30days` | MIT |
+| Agent Reach (https://github.com/Panniantong/Agent-Reach) | `agent-reach` | MIT |
+| CoinGecko MCP server (https://docs.coingecko.com), a hosted service | `coingecko-mcp` | No code is downloaded. The CoinGecko API terms apply |
+
 ## Trademarks
 
 Claude and Claude Code are trademarks of Anthropic. Cursor, Telegram, Tailscale, Venice and the

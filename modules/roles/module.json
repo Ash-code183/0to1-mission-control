@@ -1,9 +1,25 @@
 {
   "id": "roles",
   "title": "Agent roles",
-  "description": "The base prompt every task worker gets: definition of done, scope rules, report format.",
+  "description": "The core agent roles \u2014 orchestrator, planner, coder, reviewer (7 parallel sub-reviewers) \u2014 and the base rules every task agent gets.",
   "default": true,
   "required": false,
   "order": 10,
-  "requires": {"modules": ["core"]}
+  "requires": {
+    "modules": [
+      "core"
+    ]
+  },
+  "roles": [
+    "agents/orchestrator.md",
+    "agents/planner.md",
+    "agents/coder.md",
+    "agents/reviewer.md"
+  ],
+  "rolesOverride": true,
+  "claude": {
+    "agents": [
+      "agents/*.md"
+    ]
+  }
 }

@@ -11,11 +11,12 @@
 //   o.noStart   do not start the private proxy
 //   o.hooksRun  Set of module ids whose setup hook already ran in this session
 //   o.state     the setup state (for the link consent)
-//   o.deps      { command, setup, installService, sendTelegram, tailscaleSteps } (tests inject fakes)
+//   o.deps      { command, setup, installService, sendTelegram, tailscaleSteps, tailscaleConnect } (tests inject fakes)
 import fs from 'node:fs';
 import path from 'node:path';
 import { readJson } from '../../lib/fsutil.mjs';
 import { log, color } from '../../lib/log.mjs';
+import { kindOf } from './home.mjs';
 import { installedMode } from './svc.mjs';
 import { runImport, importDone } from './svc-import.mjs';
 import { runPacks, packsDone } from './svc-packs.mjs';
@@ -50,6 +51,11 @@ export const DEPS = {
   async tailscaleSteps(ctx) {
     const steps = await moduleExport(ctx, 'bridge', 'lib/bridge.mjs', 'tailscaleSteps');
     return steps ? steps(ctx.platform) : [];
+  },
+  /** The guided Tailscale flow of the bridge module. → { status, detail }, or null when this install has no such code. */
+  async tailscaleConnect(ctx, opts) {
+    const connect = await moduleExport(ctx, 'bridge', 'lib/tailscale.mjs', 'connectTailscale');
+    return connect ? connect(ctx, opts) : null;
   },
 };
 
@@ -220,17 +226,50 @@ async function telegram(ctx, o) {
 }
 
 // ── laptop bridge + Tailscale ─────────────────────────────────────────────────
-function tailscaleUp(ctx) {
-  return !!ctx.which('tailscale') && ctx.sh('tailscale', ['status'], { timeout: 8000 }).code === 0;
+/** JSON output of a tailscale command, or null (not installed, not running, not JSON). */
+function tailscaleJson(ctx, args) {
+  if (!ctx.which('tailscale')) return null;
+  const r = ctx.sh('tailscale', args, { timeout: 8000 });
+  if (r.code !== 0) return null;
+  try { return JSON.parse(r.stdout); } catch { return null; }
 }
 
-async function tailscale(ctx, o) {
+/** Tailscale is connected on this machine (`tailscale status --json` → BackendState "Running"). */
+export function tailscaleUp(ctx) {
+  return tailscaleJson(ctx, ['status', '--json'])?.BackendState === 'Running';
+}
+
+/** `tailscale serve` forwards to this local port (any Proxy target in the serve config that ends with the port). */
+export function serveHasPort(doc, port) {
+  const hit = (o) => !!o && typeof o === 'object' && Object.entries(o).some(([k, v]) => (k === 'Proxy' && typeof v === 'string' ? new RegExp(`:${Number(port)}(/.*)?$`).test(v) : hit(v)));
+  return hit(doc);
+}
+
+/**
+ * Remote access is set up. A server: Tailscale runs and serve shares the dashboard port, or the user
+ * chose the SSH tunnel (config remote.mode). A laptop needs no shared dashboard: Tailscale runs.
+ */
+export function remoteReady(ctx) {
+  if (kindOf(ctx) !== 'server') return tailscaleUp(ctx);
+  if (ctx.get('remote.mode') === 'ssh-tunnel') return true;
+  return tailscaleUp(ctx) && serveHasPort(tailscaleJson(ctx, ['serve', 'status', '--json']), ctx.config.server.port);
+}
+
+/**
+ * Guided: install (with consent), `tailscale up`, then `tailscale serve` for the dashboard. Never Funnel.
+ * The steps live in the bridge module (lib/tailscale.mjs). opts.serve false = connect only.
+ */
+async function tailscale(ctx, o, opts = {}) {
+  const serve = opts.serve ?? kindOf(ctx) === 'server';
+  const res = await o.deps.tailscaleConnect?.(ctx, { serve, where: kindOf(ctx) });
+  if (res) return res.status === 'done' ? done(res.detail) : pending(res.detail);
+  // An install without that code: print the steps. The user runs them.
   if (tailscaleUp(ctx)) { log.ok('Tailscale runs on this machine.'); return done('Tailscale runs on this machine'); }
   const steps = await o.deps.tailscaleSteps(ctx);
   log.info('Tailscale is a private network between your machines. Run these steps yourself:');
   steps.forEach((s, i) => console.log(`  ${i + 1}. ${s}`));
   if (!steps.length) console.log('  Install it from https://tailscale.com/download and sign in on both machines.');
-  log.dim('  Then run: 0to1 connect laptop');
+  log.dim('  Then run: 0to1 connect tailscale');
   return pending('Tailscale does not run on this machine yet');
 }
 
@@ -241,7 +280,8 @@ async function laptop(ctx, o) {
   const hostEnv = envSet('MC_LAPTOP_HOST') || envSet('MC_CFG_LAPTOP_HOST');
   if (!live && !hostEnv) return ctx.get('laptop.host') && isEnabled(ctx, 'bridge') ? done('a laptop is set') : skipped('no value in the environment variable MC_LAPTOP_HOST');
   const on = turnOn(ctx, 'bridge', o);
-  if (live && !tailscaleUp(ctx) && (await ctx.confirm('  Show the Tailscale steps first? (a private network between the two machines)', false))) await tailscale(ctx, o);
+  // Tailscale gives the laptop a name that this machine can reach. With it up, the pairing lists the devices by name.
+  if (live && !tailscaleUp(ctx) && (await ctx.confirm('  Set up Tailscale first? (a free private network between the two machines; recommended)', false))) await tailscale(ctx, o, { serve: false });
   const alias = !envSet('MC_LAPTOP_HOST') && envSet('MC_CFG_LAPTOP_HOST') ? { MC_LAPTOP_HOST: process.env.MC_CFG_LAPTOP_HOST } : {};
   const code = await withEnv(alias, () => o.deps.command(ctx, 'bridge', 'bridge', ['pair']));
   ctx.reloadConfig?.();
@@ -375,8 +415,8 @@ export const SERVICES = [
   { id: 'laptop', title: 'Laptop bridge', step: 'laptop', what: 'Handoff files land on your laptop, and agents can use a browser you can watch.',
     env: [{ name: 'MC_LAPTOP_HOST', what: 'laptop host name or address' }, { name: 'MC_LAPTOP_USER', what: 'user name on the laptop' }, { name: 'MC_LAPTOP_HANDOFF_DIR', what: 'handoff folder on the laptop' }],
     detect: (ctx) => !!ctx.get('laptop.host') && isEnabled(ctx, 'bridge'), run: laptop },
-  { id: 'tailscale', title: 'Tailscale', step: 'remote', what: 'A private network between this machine and your laptop. You install it yourself; this command shows the steps.',
-    env: [], detect: (ctx) => tailscaleUp(ctx), run: tailscale },
+  { id: 'tailscale', title: 'Tailscale', step: 'remote', what: 'Open the dashboard from your laptop or phone over a private network (Tailscale serve), or choose the SSH tunnel. Never public.',
+    env: [], detect: (ctx) => remoteReady(ctx), run: tailscale },
   { id: 'openrouter', title: 'OpenRouter', step: 'providers', what: 'Many more models through one key.',
     env: [{ name: 'OPENROUTER_API_KEY', secret: true, what: 'OpenRouter API key' }],
     detect: (ctx) => openrouterSet(ctx), run: openrouter },

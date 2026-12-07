@@ -2,10 +2,18 @@
 import fs from 'node:fs';
 import { readJson } from '../../cli/lib/fsutil.mjs';
 import * as B from './lib/bridge.mjs';
+import * as T from './lib/tailscale.mjs';
+import { kindOf } from '../../cli/commands/lib/home.mjs';
+
+/** Remote access (a server only): the dashboard address, Tailscale, and what `tailscale serve` shares. */
+export function remoteDoctor(ctx, deps = {}) {
+  if ((deps.kind ?? kindOf(ctx)) !== 'server') return [];
+  return T.remoteChecks(ctx, T.detect(deps.run ?? B.realRun, { port: ctx.config.server.port }));
+}
 
 export async function doctor(ctx, deps = {}) {
   const run = deps.run ?? B.realRun;
-  const out = [];
+  const out = [...remoteDoctor(ctx, deps)];
   for (const bin of ['ssh', 'rsync']) {
     const where = ctx.which(bin);
     out.push({ name: `bridge: ${bin}`, ok: !!where, detail: where || 'not found', fix: bin === 'ssh' ? 'Install the OpenSSH client' : 'brew install rsync / apt install rsync' });

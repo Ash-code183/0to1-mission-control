@@ -1,0 +1,14 @@
+{
+  "id": "packs",
+  "title": "Skill packs",
+  "description": "Adds community skill packs (planning, reviews, frontend design, SEO and more) from their official sources. Nothing is installed until you pick it.",
+  "default": true,
+  "required": false,
+  "order": 45,
+  "requires": {
+    "bins": [{"name": "git", "help": "brew install git / apt install git"}],
+    "modules": ["core"]
+  },
+  "commands": ["cli.mjs"],
+  "doctor": "doctor.mjs"
+}

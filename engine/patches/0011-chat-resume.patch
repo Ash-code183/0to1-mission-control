@@ -1,0 +1,251 @@
+From 4397377e1f53f0d8db7cb5fb69f9c78c1b488d2b Mon Sep 17 00:00:00 2001
+From: "0to1.space" <noreply@0to1.space>
+Date: Mon, 7 Dec 2026 00:00:00 +0000
+Subject: [PATCH] feat(chats): resume_session_id continues a past Claude Code
+ conversation as a fork
+
+POST /api/chats accepts resume_session_id (a uuid, validated) together with cwd.
+The chat launches with the normal command plus '--resume <id> --fork-session':
+Claude loads the old history into the session id the server assigned, so the
+original transcript is never changed. The response carries resumed_from, so a
+caller can tell that this build continued the conversation. Needs the Claude
+Code harness and an absolute cwd (Claude stores transcripts per folder).
+---
+ packages/types/src/index.ts     |  6 ++++++
+ server/api.test.ts              | 37 +++++++++++++++++++++++++++++++++
+ server/chats.ts                 |  8 +++++--
+ server/harnesses/shared.test.ts | 29 ++++++++++++++++++++++++++
+ server/harnesses/shared.ts      | 20 ++++++++++++++++++
+ server/routes/chats.ts          | 21 ++++++++++++++++++-
+ 6 files changed, 118 insertions(+), 3 deletions(-)
+
+diff --git a/packages/types/src/index.ts b/packages/types/src/index.ts
+index 5f54ba4..e83998a 100644
+--- a/packages/types/src/index.ts
++++ b/packages/types/src/index.ts
+@@ -112,6 +112,12 @@ export interface CreateChatRequest {
+   harness_id?: string;
+   /** Optional model override passed to the harness as --model. */
+   model?: string;
++  /**
++   * Continue a past Claude Code conversation: the session id (uuid) of a transcript that Claude
++   * stored for `cwd`. The chat starts as a fork (`--resume <id> --fork-session`), so the original
++   * transcript is never changed. Needs `cwd` and the Claude Code harness.
++   */
++  resume_session_id?: string;
+ }
+ 
+ export interface Task {
+diff --git a/server/api.test.ts b/server/api.test.ts
+index 4c1d5e9..f468eeb 100644
+--- a/server/api.test.ts
++++ b/server/api.test.ts
+@@ -2153,6 +2153,43 @@ describe('Chats API (standalone agents)', () => {
+     expect(res.status).toBe(400);
+   });
+ 
++  it('POST /api/chats with resume_session_id forwards it and reports resumed_from', async () => {
++    const { createChat } = await import('./chats.js');
++    vi.mocked(createChat).mockClear();
++    const resumeId = '0B1C2D3E-4F50-4A6B-8C7D-9E0F1A2B3C4D';
++    const res = await request(http_.server)
++      .post('/api/chats')
++      .send({ label: 'Continued', cwd: '/work/project', resume_session_id: resumeId });
++    expect(res.status).toBe(201);
++    expect(res.body.resumed_from).toBe(resumeId.toLowerCase());
++    expect(vi.mocked(createChat).mock.calls[0][0]).toMatchObject({
++      cwd: '/work/project',
++      resumeSessionId: resumeId.toLowerCase(),
++    });
++  });
++
++  it('POST /api/chats without resume_session_id starts fresh (no resumed_from)', async () => {
++    const { createChat } = await import('./chats.js');
++    vi.mocked(createChat).mockClear();
++    const res = await request(http_.server).post('/api/chats').send({ label: 'Fresh' });
++    expect(res.status).toBe(201);
++    expect('resumed_from' in res.body).toBe(false);
++    expect('resumeSessionId' in (vi.mocked(createChat).mock.calls[0][0] as object)).toBe(false);
++  });
++
++  it('POST /api/chats rejects a bad resume_session_id, a missing cwd and a non-Claude harness', async () => {
++    const { createChat } = await import('./chats.js');
++    vi.mocked(createChat).mockClear();
++    const resumeId = '0b1c2d3e-4f50-4a6b-8c7d-9e0f1a2b3c4d';
++    const post = (body: object) => request(http_.server).post('/api/chats').send(body);
++    expect((await post({ cwd: '/w', resume_session_id: 'abc; rm -rf /' })).status).toBe(400);
++    expect((await post({ cwd: '/w', resume_session_id: 42 })).status).toBe(400);
++    expect((await post({ resume_session_id: resumeId })).status).toBe(400);
++    expect((await post({ cwd: 'relative/dir', resume_session_id: resumeId })).status).toBe(400);
++    expect((await post({ cwd: '/w', harness_id: 'cursor', resume_session_id: resumeId })).status).toBe(400);
++    expect(vi.mocked(createChat)).not.toHaveBeenCalled();
++  });
++
+   it('GET /api/chats/:id returns a chat by id', async () => {
+     const created = await request(http_.server).post('/api/chats').send({ label: 'Chat B' });
+     const res = await request(http_.server).get(`/api/chats/${created.body.id}`);
+diff --git a/server/chats.ts b/server/chats.ts
+index e83b9ed..bff2ef3 100644
+--- a/server/chats.ts
++++ b/server/chats.ts
+@@ -13,7 +13,7 @@ import {
+   deleteAgentRow,
+ } from './repositories/index.js';
+ import { getHarness } from './harnesses/index.js';
+-import { applyModel } from './harnesses/shared.js';
++import { applyModel, withResumeFork } from './harnesses/shared.js';
+ import { hookBaseUrl } from './hook-base-url.js';
+ import { resolveHarnessFlags } from './harness-flags.js';
+ import { childLogger } from './logger.js';
+@@ -49,6 +49,8 @@ export interface CreateChatOptions {
+   prompt?: string | null;
+   harnessId?: string | null;
+   model?: string | null;
++  /** Continue this past Claude Code session (uuid) as a fork. Its transcript must belong to `cwd`. */
++  resumeSessionId?: string | null;
+ }
+ 
+ /**
+@@ -101,7 +103,8 @@ export async function createChat(opts: CreateChatOptions = {}): Promise<Worker>
+       flags,
+       workspacePath: cwd,
+     });
+-    let cmd = baseCmd;
++    // A resumed chat keeps the session id assigned above; Claude copies the old history into it.
++    let cmd = withResumeFork(baseCmd, opts.resumeSessionId);
+     let promptFile: string | null = null;
+     const initialPrompt = opts.prompt?.trim();
+     if (initialPrompt) {
+@@ -132,6 +135,7 @@ export async function createChat(opts: CreateChatOptions = {}): Promise<Worker>
+         agent,
+         harness: harness.id,
+         harness_session_id: sessionIdForDb,
++        resumed_from: opts.resumeSessionId ?? null,
+         operation: 'createChat',
+       },
+       'createChat: complete',
+diff --git a/server/harnesses/shared.test.ts b/server/harnesses/shared.test.ts
+index f531afa..68c42cf 100644
+--- a/server/harnesses/shared.test.ts
++++ b/server/harnesses/shared.test.ts
+@@ -160,6 +160,35 @@ describe('validateSettingsObject', () => {
+ });
+ 
+ 
++describe('withResumeFork (continue a past conversation)', () => {
++  const OLD = '0b1c2d3e-4f50-4a6b-8c7d-9e0f1a2b3c4d';
++  it('leaves the command alone without an id', async () => {
++    const { withResumeFork } = await import('./shared.js');
++    expect(withResumeFork('claude --session-id s1')).toBe('claude --session-id s1');
++    expect(withResumeFork('claude --session-id s1', null)).toBe('claude --session-id s1');
++    expect(withResumeFork('claude --session-id s1', '')).toBe('claude --session-id s1');
++  });
++  it('appends --resume <id> --fork-session and keeps the assigned session id', async () => {
++    const m = await import('./shared.js');
++    const base = m.buildClaudeLaunchCommand({
++      sessionId: 'new-id',
++      flags: '--dangerously-skip-permissions',
++      model: 'opus',
++    } as never);
++    const cmd = m.withResumeFork(base, OLD.toUpperCase());
++    expect(cmd).toBe(`${base} --resume ${OLD} --fork-session`);
++    expect(cmd).toContain('--session-id new-id');
++  });
++  it('rejects anything that is not a uuid', async () => {
++    const { withResumeFork, isSessionUuid } = await import('./shared.js');
++    expect(isSessionUuid(OLD)).toBe(true);
++    for (const bad of ['abc', `${OLD}; rm -rf /`, `$(id)`, `${OLD} --x`, 42, null, undefined]) {
++      expect(isSessionUuid(bad)).toBe(false);
++    }
++    expect(() => withResumeFork('claude', 'abc; id')).toThrow(/uuid/);
++  });
++});
++
+ describe('claudeCommand (MC_CLAUDE_BIN)', () => {
+   it('is plain claude when unset or empty', async () => {
+     const { claudeCommand } = await import('./shared.js');
+diff --git a/server/harnesses/shared.ts b/server/harnesses/shared.ts
+index 38f2f48..1bc34a2 100644
+--- a/server/harnesses/shared.ts
++++ b/server/harnesses/shared.ts
+@@ -90,6 +90,26 @@ export function claudeCommand(env: NodeJS.ProcessEnv = process.env): string {
+   return bin ? shellQuoteSingle(bin) : 'claude';
+ }
+ 
++const SESSION_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
++
++/** True for a Claude Code session id (a uuid). Anything else never reaches a shell command. */
++export function isSessionUuid(value: unknown): value is string {
++  return typeof value === 'string' && SESSION_UUID_RE.test(value);
++}
++
++/**
++ * Make a launch command continue a past conversation as a fork: Claude loads the history of
++ * `resumeSessionId` and writes to the new session id the launch command already carries. The
++ * original transcript is never changed. No id: the command is returned as it is.
++ */
++export function withResumeFork(cmd: string, resumeSessionId?: string | null): string {
++  if (resumeSessionId == null || resumeSessionId === '') return cmd;
++  if (!isSessionUuid(resumeSessionId)) {
++    throw new Error('resume_session_id must be a session id (uuid)');
++  }
++  return `${cmd} --resume ${resumeSessionId.toLowerCase()} --fork-session`;
++}
++
+ export function buildClaudeLaunchCommand({
+   sessionId,
+   agent,
+diff --git a/server/routes/chats.ts b/server/routes/chats.ts
+index f582147..b4bf676 100644
+--- a/server/routes/chats.ts
++++ b/server/routes/chats.ts
+@@ -1,3 +1,4 @@
++import path from 'path';
+ import express from 'express';
+ import type { Request, Response } from 'express';
+ import { createChat, listChats, getChat, closeChat, deleteChat } from '../chats.js';
+@@ -5,6 +6,7 @@ import { childLogger } from '../logger.js';
+ import { broadcast } from '../events.js';
+ import { validateAgentName } from '../harnesses/types.js';
+ import { getHarness } from '../harnesses/index.js';
++import { isSessionUuid } from '../harnesses/shared.js';
+ import { hopAgent } from '../task-engine/index.js';
+ import { getWorker as getWorkerRepo, getTask as getTaskRepo } from '../repositories/index.js';
+ import { finishDailyPlanRunForChat } from '../workflows/daily-plan/run.js';
+@@ -106,6 +108,21 @@ router.post('/api/chats', async (req: Request, res: Response) => {
+     throw badRequest('model must be a model id string');
+   }
+ 
++  let resumeSessionId: string | null = null;
++  if (body.resume_session_id != null) {
++    if (!isSessionUuid(body.resume_session_id)) {
++      throw badRequest('resume_session_id must be a session id (uuid)');
++    }
++    if (getHarness(body.harness_id ?? null).id !== 'claude-code') {
++      throw badRequest('resume_session_id needs the Claude Code harness');
++    }
++    // Claude stores transcripts per folder: the chat must start in the conversation's folder.
++    if (typeof body.cwd !== 'string' || !path.isAbsolute(body.cwd)) {
++      throw badRequest('resume_session_id needs cwd: the absolute folder of the conversation');
++    }
++    resumeSessionId = body.resume_session_id.toLowerCase();
++  }
++
+   const chat = await createChat({
+     label: body.label,
+     cwd: body.cwd,
+@@ -113,8 +130,10 @@ router.post('/api/chats', async (req: Request, res: Response) => {
+     prompt: body.prompt,
+     harnessId: body.harness_id,
+     model: body.model || null,
++    ...(resumeSessionId ? { resumeSessionId } : {}),
+   });
+-  res.status(201).json(chat);
++  // `resumed_from` tells the caller that this build continued the conversation.
++  res.status(201).json(resumeSessionId ? { ...chat, resumed_from: resumeSessionId } : chat);
+ });
+ 
+ router.patch('/api/chats/:id', async (req: Request, res: Response) => {
+-- 
+2.50.1
+

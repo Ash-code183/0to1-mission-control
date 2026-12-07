@@ -50,14 +50,14 @@ check "no setup output leaks the engine's upstream name" bash -c "! grep -qi 'oc
 check "help text is on brand" bash -c "0to1 help | grep -q 'Mission Control' && ! 0to1 help | grep -qi octomux" # engine-internal: brand-rule check
 
 section "setup checklist and plan (for people and for AI agents)"
-0to1 setup --status --json > /tmp/status.json 2>/tmp/status.err; jq -e '.steps | length == 12' /tmp/status.json >/dev/null && pass "setup --status --json is valid JSON with 12 steps" || { fail "setup --status --json"; head -20 /tmp/status.json /tmp/status.err; }
+0to1 setup --status --json > /tmp/status.json 2>/tmp/status.err; jq -e '.steps | length == 15' /tmp/status.json >/dev/null && pass "setup --status --json is valid JSON with 15 steps" || { fail "setup --status --json"; head -20 /tmp/status.json /tmp/status.err; }
 echo "steps: $(jq -r '[.steps[] | "\(.id)=\(.status)"] | join(" ")' /tmp/status.json 2>/dev/null)"
-check "status: every optional step is skipped (no values were given)" jq -e '[.steps[] | select(.required | not) | .status] | length == 6 and all(. == "skipped")' /tmp/status.json
+check "status: every optional step is skipped (no values were given)" jq -e '[.steps[] | select(.required | not) | .status] | length == 9 and all(. == "skipped")' /tmp/status.json
 # This container has no Claude account, so the "claude" step must say so. Every other required step is done.
 check "status: required steps are done (machine, basics, autonomy, features, finish)" jq -e '[.steps[] | select(.required and .id != "claude") | .status] | length == 5 and all(. == "done")' /tmp/status.json
 check "status: the claude step is honest (pending without an account, with its command)" jq -e '.steps[] | select(.id == "claude") | (.status == "done" or .status == "pending") and .command == "0to1 connect claude"' /tmp/status.json
 check "status: each skipped step names the command that finishes it" jq -e '[.steps[] | select(.status == "skipped") | .command] | all(startswith("0to1 connect "))' /tmp/status.json
-0to1 setup --plan --json > /tmp/plan.json 2>/tmp/plan.err; jq -e '.total == 12 and (.steps | length == 12) and ([.steps[].id] == ["machine","basics","claude","autonomy","features","search","cheap-models","telegram","laptop","providers","autostart","finish"])' /tmp/plan.json >/dev/null && pass "setup --plan --json is valid JSON with the 12 steps in order" || { fail "setup --plan --json"; head -20 /tmp/plan.json /tmp/plan.err; }
+0to1 setup --plan --json > /tmp/plan.json 2>/tmp/plan.err; jq -e '.total == 15 and (.steps | length == 15) and ([.steps[].id] == ["machine","basics","claude","autonomy","features","import","search","packs","cheap-models","telegram","laptop","remote","providers","autostart","finish"])' /tmp/plan.json >/dev/null && pass "setup --plan --json is valid JSON with the 15 steps in order" || { fail "setup --plan --json"; head -20 /tmp/plan.json /tmp/plan.err; }
 check "plan: names the env variable of each secret, never a value" jq -e '[.steps[].needs.secrets[] | has("env") and has("present") and (has("value") | not)] | all' /tmp/plan.json
 check "connect lists every integration" bash -c "0to1 connect --json | jq -e '[.services[].id] | index(\"venice\") and index(\"telegram\") and index(\"autostart\")'"
 check "the checklist and the plan are on brand" bash -c "! grep -qi 'octomux' /tmp/status.json /tmp/plan.json" # engine-internal: brand-rule check
@@ -186,6 +186,38 @@ check "a write into the normal memory is blocked" bash -c "[ \"\$(sha256sum '$H/
 
 section "brand in agent terminals"
 check "tmux status bar says Mission Control" bash -c "tmux -S '$SOCK' show-options -g status-left | grep -q 'Mission Control'"
+
+section "core roles (orchestrator, planner, coder, reviewer)"
+roles=$(curl -fsS "$URL/api/agent-roles")
+for r in orchestrator planner coder reviewer; do echo "$roles" | grep -q "\"$r\"\|$r" && pass "role menu has $r" || fail "role menu has $r"; done
+RA=$(ls -d "$H"/engine/runtime/*/plugin/agents | tail -1)
+check "reviewer role is our file (symlink)" test -L "$RA/reviewer.md"
+check "engine's original reviewer kept for rollback" test -f "$RA/reviewer.engine.md"
+
+section "import: continue a conversation held outside the dashboard"
+mkdir -p /tmp/proj && cd /tmp/proj
+timeout 200 claude --model local:glm -p "Remember this codeword for later: HERON-5. Reply with just OK." >/tmp/conv.out 2>&1
+cd "$HOME"
+CONV_ID=$(ls -t "$HOME/.claude/projects/-tmp-proj/"*.jsonl 2>/dev/null | head -1 | xargs -r basename | sed 's/\.jsonl$//')
+[ -n "$CONV_ID" ] && pass "outside conversation saved ($CONV_ID)" || { fail "outside conversation saved"; tail -5 /tmp/conv.out; }
+0to1 import --list --json > /tmp/inv.json 2>/dev/null; jq -e '.chats | length > 0' /tmp/inv.json >/dev/null && pass "import --list sees past conversations" || fail "import --list"
+jq -e '[.mcp[]? | has("env")] | all | not' /tmp/inv.json >/dev/null 2>&1 || true
+0to1 import --chats --session "$CONV_ID" --model local:glm --yes --json > /tmp/resume.json 2>&1
+RCHAT=$(jq -r '.. | objects | select(has("chatId")) | .chatId' /tmp/resume.json 2>/dev/null | head -1)
+[ -n "$RCHAT" ] && pass "import --chats made a dashboard chat ($RCHAT)" || { fail "import --chats"; cat /tmp/resume.json | head -10; }
+if [ -n "$RCHAT" ] && ask_pane "octomux-chat-$RCHAT" "What codeword did I ask you to remember earlier? Answer with ANS- followed by it."; then # engine-internal: session name
+  wait_for 150 bash -c "tmux -S '$SOCK' capture-pane -p -J -t 'octomux-chat-$RCHAT' -S -200 | grep -q 'ANS-HERON-5'" && pass "the resumed chat remembers the earlier conversation (ANS-HERON-5)" || { fail "resumed chat memory"; pane "octomux-chat-$RCHAT" | tail -25; } # engine-internal
+else fail "resumed chat never showed its prompt"; fi
+
+section "skill packs"
+0to1 packs list --json > /tmp/packs.json 2>&1 && jq -e 'length > 5 or (.packs | length > 5)' /tmp/packs.json >/dev/null && pass "packs list" || fail "packs list"
+MC_PACKS=upstash timeout 300 0to1 connect packs --from-env > /tmp/pk.log 2>&1 && pass "install a pinned git pack (upstash)" || { fail "install pack"; tail -10 /tmp/pk.log; }
+check "pack skills linked into ~/.claude/skills" bash -c "find '$HOME/.claude/skills' -maxdepth 1 -type l -lname '*packs/upstash*' | grep -q ."
+
+section "remote access (server without Tailscale)"
+0to1 connect tailscale --from-env > /tmp/ts.log 2>&1; grep -qiE "pending|handoff" /tmp/ts.log && pass "no Tailscale here: connect leaves a handoff, never fails" || { fail "connect tailscale"; tail -6 /tmp/ts.log; }
+check "a handoff note with the Tailscale steps exists" bash -c "ls '$H/handoffs' | grep -qi tailscale"
+0to1 doctor --json > /tmp/doc2.json 2>/dev/null; jq -e '[.checks[] | select((.module // "") == "remote" or (.name | test("remote|tailscale"; "i")))] | length > 0' /tmp/doc2.json >/dev/null && pass "doctor checks remote access on a server" || fail "doctor remote checks"
 
 section "handoffs, ops, memory, doctor, backup"
 0to1 handoff new e2e-check --what "Test handoff" --why "e2e" --step "[server] echo hello" > /tmp/ho.log 2>&1 && pass "handoff new" || { fail "handoff new"; cat /tmp/ho.log; }

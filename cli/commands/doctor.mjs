@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { enabledModules, importModuleFile } from '../lib/manifest.mjs';
 import { SCOPES } from '../lib/secrets.mjs';
 import { log, color } from '../lib/log.mjs';
@@ -139,6 +140,13 @@ export async function runDoctor(ctx) {
   try { mods = enabledModules(ctx.config, ctx.app); } catch (err) { checks.push({ name: 'modules', ok: false, detail: err.message }); }
   checks.push(...checkPrereqs(ctx), ...permChecks(ctx), engineBinaryCheck(ctx), ...configChecks(ctx));
   checks.push(...moduleRequirementChecks(ctx, mods), await engineReachCheck(ctx), diskCheck(ctx), ...(await moduleDoctorChecks(ctx, mods)));
+  // Remote access (servers): always checked, also when the bridge module is off (it owns the code).
+  if (!mods.some((m) => m.id === 'bridge')) {
+    try {
+      const { remoteDoctor } = await import(pathToFileURL(path.join(ctx.app, 'modules', 'bridge', 'doctor.mjs')).href);
+      checks.push(...remoteDoctor(ctx).map((c) => ({ ...c, module: 'remote' })));
+    } catch { /* no bridge module in this install */ }
+  }
   const norm = checks.map((c) => ({ name: c.name, ok: !!c.ok, warn: !!c.warn, detail: c.detail ?? '', ...(c.fix ? { fix: c.fix } : {}), ...(c.module ? { module: c.module } : {}) }));
   const failed = norm.filter((c) => !c.ok).length;
   return { ok: failed === 0, failed, warnings: norm.filter((c) => c.ok && c.warn).length, checks: norm };

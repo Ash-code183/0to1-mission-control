@@ -1,13 +1,30 @@
 # Roles
 
-This module holds the base prompt for task workers and explains how agent prompts are built.
+This module holds the core agent roles and the base rules every task agent gets.
+
+## The core roles
+
+| Role | File | Use it to |
+|---|---|---|
+| **Orchestrator** | `agents/orchestrator.md` | Split a big goal into tasks, start and watch agents, merge results |
+| **Planner** | `agents/planner.md` | Turn a ticket or idea into a goal brief (goal, acceptance checks, constraints, pointers, risks) |
+| **Coder** | `agents/coder.md` | Build, fix or refactor from a goal brief; run the project's checks and show the output |
+| **Reviewer** | `agents/reviewer.md` | Review a diff with 7 parallel sub-reviewers (code, security, quality, tests, performance, dependencies, simplification), then one verdict |
+
+- They appear in the dashboard's role menu (new chat or task → "run as agent").
+- They are also Claude Code subagents in any session (for example: "use the reviewer agent on this branch").
+- **These files are the source of truth.** `0to1 start` points the dashboard's roles at them, and keeps the
+  engine's bundled originals next to them as `<role>.engine.md`. Edit a role here; restart with `0to1 restart`.
+- The reviewer learns each project's own conventions first (CLAUDE.md, AGENTS.md, lint and test config), so it
+  works for any language.
+- `coder.md` contains `worker.md` word for word. Change `worker.md`, then copy it into `coder.md` (a test checks).
 
 ## The four prompt layers
 
 Every agent reads four layers. A later layer is more specific. It wins when two layers disagree.
 
 ```
-1. Founder harness   <home>/playbook/CLAUDE.md, imported by ~/.claude/CLAUDE.md   (playbook module)
+1. Founder harness   ~/.claude/rules/0to1-playbook.md                              (playbook module)
         ↓            scope, truthfulness gate, verification, session ledger, plain English
 2. Rules             ~/.claude/rules/0to1-*.md                                     (playbook module)
         ↓            skill routing, house rules, design routing, laptop access
