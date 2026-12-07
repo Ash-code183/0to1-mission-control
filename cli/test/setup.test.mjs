@@ -88,7 +88,9 @@ test('setup --yes: full run, then idempotent re-run, doctor, update, backup/rest
     const crew = path.join(sb.app, 'modules', 'crew');
     assert.equal(fs.readlinkSync(c('agents', 'designer.md')), path.join(crew, 'agents', 'designer.md'));
     assert.equal(fs.readlinkSync(c('skills', 'planning')), path.join(crew, 'skills', 'planning'));
-    assert.equal(fs.readlinkSync(c('rules', 'house.md')), path.join(crew, 'rules', 'house.md'));
+    // rules are managed copies (a symlink outside ~/.claude makes Claude stop at an import prompt)
+    assert.ok(fs.lstatSync(c('rules', 'house.md')).isFile());
+    assert.ok(read(c('rules', 'house.md')).includes(read(path.join(crew, 'rules', 'house.md'))));
     assert.equal(read(c('agents', 'reviewer.md')), 'my own reviewer');
     assert.ok(!fs.lstatSync(c('agents', 'reviewer.md')).isSymbolicLink());
     const rec = readJson(p('state', 'links.json')).links;
@@ -195,7 +197,7 @@ test('setup --yes: full run, then idempotent re-run, doctor, update, backup/rest
     assert.equal(r.code, 0, r.all);
     assert.equal(read(p('bin', 'mc-engine')), '#!/bin/sh\necho v2\n');
     assert.ok(fs.existsSync(p('engine', 'octomux.yml'))); // engine-internal file name
-    assert.ok(fs.lstatSync(path.join(sb.userHome, '.claude', 'rules', 'house.md')).isSymbolicLink());
+    assert.ok(fs.lstatSync(path.join(sb.userHome, '.claude', 'rules', 'house.md')).isFile(), 'update re-creates the managed rule copy');
     assert.equal(read(p('config.json')), cfgBefore);
     assert.equal(read(p('secrets', 'tools.env')), secretsBefore);
     const plain = sb.run(['update', '--skip-engine']);

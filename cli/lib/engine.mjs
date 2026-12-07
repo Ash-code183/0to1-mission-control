@@ -33,7 +33,51 @@ export function engineEnv(p = paths(), cfg = loadConfig(p), base = process.env) 
   // (it would overwrite same-named skills). Agents get the bundled skills via the runtime plugin dir.
   env.MC_ENGINE_SKIP_HOME_INSTALL = '1';
   env.PATH = `${p.bin}:${base.PATH || '/usr/local/bin:/usr/bin:/bin'}`; // our shims first
+  // Agent terminals can be login shells, which reset PATH from the system profile. Pin every program
+  // by absolute path so nothing depends on PATH there:
+  //   MC_CLAUDE_BIN  → what the engine runs for each agent (our model shim when installed)
+  //   MC_REAL_CLAUDE → the real Claude Code the shim hands off to
+  //   MC_NODE        → node for the shim's helpers and the `0to1` CLI
+  const shim = path.join(p.bin, 'claude');
+  const real = base.MC_REAL_CLAUDE || findRealClaude(base.PATH || '', p.bin);
+  if (real) env.MC_REAL_CLAUDE = real;
+  if (fs.existsSync(shim)) env.MC_CLAUDE_BIN = shim;
+  else if (real) env.MC_CLAUDE_BIN = real;
+  env.MC_NODE = process.execPath;
+  // The agents' tmux server outlives engine restarts and keeps the environment it first started
+  // with, so the shim cannot rely on these variables. It also reads them from files next to itself.
+  writePin(path.join(p.bin, '.real-claude'), real);
+  writePin(path.join(p.bin, '.node'), process.execPath);
   return env;
+}
+
+/** Write a one-line pin file when it changed. Never throws (a read-only home just skips it). */
+function writePin(file, value) {
+  if (!value) return;
+  try {
+    if (!fs.existsSync(path.dirname(file))) return;
+    let cur = null;
+    try { cur = fs.readFileSync(file, 'utf8').trim(); } catch { /* new */ }
+    if (cur !== value) fs.writeFileSync(file, value + '\n', { mode: 0o644 });
+  } catch { /* best effort */ }
+}
+
+/** First executable `claude` on a PATH string that is not inside our own bin folder (the shim). */
+export function findRealClaude(pathStr, ownBin) {
+  const own = path.resolve(ownBin);
+  for (const dir of pathStr.split(':')) {
+    if (!dir || path.resolve(dir) === own) continue;
+    const f = path.join(dir, 'claude');
+    try {
+      fs.accessSync(f, fs.constants.X_OK);
+      if (!fs.statSync(f).isFile()) continue;
+      // skip any copy of our shim placed elsewhere
+      const head = fs.readFileSync(f, { encoding: 'latin1' }).slice(0, 200);
+      if (head.includes('0to1-router-shim')) continue;
+      return fs.realpathSync(f);
+    } catch { /* next */ }
+  }
+  return null;
 }
 
 /**

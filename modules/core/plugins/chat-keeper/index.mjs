@@ -24,7 +24,7 @@ export const defaultSessionName = (chatId) => `octomux-chat-${chatId}`; // engin
  *  - another transcript exists in the chat folder → fork the newest one under the stored id
  *  - nothing on disk → start an empty conversation with the stored id
  */
-export function buildResumeCommand(chat, { transcripts = [], skipPermissions = false, pluginDir = null } = {}) {
+export function buildResumeCommand(chat, { transcripts = [], skipPermissions = false, pluginDir = null, claudeBin = process.env.MC_CLAUDE_BIN } = {}) {
   const sessionId = chat.harness_session_id && SESSION_ID_RE.test(chat.harness_session_id) ? chat.harness_session_id : null;
   let resume = '';
   if (sessionId && transcripts.some((t) => t.id === sessionId)) resume = `--resume ${sessionId}`;
@@ -39,7 +39,9 @@ export function buildResumeCommand(chat, { transcripts = [], skipPermissions = f
     skipPermissions ? '--dangerously-skip-permissions' : '',
     pluginDir ? `--plugin-dir ${shellQuote(pluginDir)}` : '',
   ].filter(Boolean);
-  return ['claude', resume, ...flags].filter(Boolean).join(' ');
+  // Same program the engine runs (pinned by absolute path: chat terminals are login shells).
+  const cmd = claudeBin && claudeBin.trim() ? shellQuote(claudeBin.trim()) : 'claude';
+  return [cmd, resume, ...flags].filter(Boolean).join(' ');
 }
 
 function listTranscripts(dir) {

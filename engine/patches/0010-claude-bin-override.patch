@@ -1,0 +1,98 @@
+From f444f9c9c1c9ab69d031aebdfe913b93c641f76b Mon Sep 17 00:00:00 2001
+From: "0to1.space" <noreply@0to1.space>
+Date: Mon, 7 Dec 2026 00:00:00 +0000
+Subject: [PATCH] feat(harness): MC_CLAUDE_BIN pins the claude program agent
+ terminals run
+
+Agent terminals can be login shells, which reset PATH from the system profile;
+a bare 'claude' then misses the program the server was started with (or a
+model shim). When MC_CLAUDE_BIN is set, launch/resume/continue commands start
+with that absolute path (shell-quoted). Unset: unchanged.
+---
+ server/harnesses/shared.test.ts | 26 ++++++++++++++++++++++++++
+ server/harnesses/shared.ts      | 16 +++++++++++++---
+ 2 files changed, 39 insertions(+), 3 deletions(-)
+
+diff --git a/server/harnesses/shared.test.ts b/server/harnesses/shared.test.ts
+index c09b19b..f531afa 100644
+--- a/server/harnesses/shared.test.ts
++++ b/server/harnesses/shared.test.ts
+@@ -158,3 +158,29 @@ describe('validateSettingsObject', () => {
+     expect(validateSettingsObject({ model: '  ' }, 'test', withOptional)).toEqual({});
+   });
+ });
++
++
++describe('claudeCommand (MC_CLAUDE_BIN)', () => {
++  it('is plain claude when unset or empty', async () => {
++    const { claudeCommand } = await import('./shared.js');
++    expect(claudeCommand({})).toBe('claude');
++    expect(claudeCommand({ MC_CLAUDE_BIN: '  ' })).toBe('claude');
++  });
++  it('uses the absolute path, shell-quoted', async () => {
++    const { claudeCommand } = await import('./shared.js');
++    expect(claudeCommand({ MC_CLAUDE_BIN: '/opt/mc/bin/claude' })).toBe("'/opt/mc/bin/claude'");
++    expect(claudeCommand({ MC_CLAUDE_BIN: "/p/it's/claude" })).toBe("'/p/it'\\''s/claude'");
++  });
++  it('launch, resume and continue commands start with it', async () => {
++    const prev = process.env.MC_CLAUDE_BIN;
++    process.env.MC_CLAUDE_BIN = '/x/claude';
++    try {
++      const m = await import('./shared.js');
++      expect(m.buildClaudeLaunchCommand({ sessionId: 's1' } as never)).toMatch(/^'\/x\/claude' --session-id s1/);
++      expect(m.buildClaudeResumeCommand({ sessionId: 's1' } as never)).toMatch(/^'\/x\/claude' --resume s1/);
++      expect(m.buildClaudeContinueCommand({ sessionId: 's1' } as never)).toMatch(/^'\/x\/claude' --continue --session-id s1/);
++    } finally {
++      if (prev === undefined) delete process.env.MC_CLAUDE_BIN; else process.env.MC_CLAUDE_BIN = prev;
++    }
++  });
++});
+diff --git a/server/harnesses/shared.ts b/server/harnesses/shared.ts
+index 35b2fe1..38f2f48 100644
+--- a/server/harnesses/shared.ts
++++ b/server/harnesses/shared.ts
+@@ -80,6 +80,16 @@ export function flagsSuffix(flags: string, model?: string | null): string {
+   return resolved ? ` ${resolved}` : '';
+ }
+ 
++/**
++ * The command that starts Claude Code in an agent terminal. Agent terminals can be login shells,
++ * which reset PATH from the system profile, so a bare `claude` may not resolve to the program the
++ * server was started with. MC_CLAUDE_BIN (an absolute path) pins it; unset keeps `claude`.
++ */
++export function claudeCommand(env: NodeJS.ProcessEnv = process.env): string {
++  const bin = env.MC_CLAUDE_BIN?.trim();
++  return bin ? shellQuoteSingle(bin) : 'claude';
++}
++
+ export function buildClaudeLaunchCommand({
+   sessionId,
+   agent,
+@@ -87,7 +97,7 @@ export function buildClaudeLaunchCommand({
+   model,
+ }: HarnessLaunchOpts): string {
+   const agentPart = agent ? ` --agent ${validateAgentName(agent)}` : '';
+-  return `claude${agentPart} --session-id ${sessionId}${flagsSuffix(flags, model)}`;
++  return `${claudeCommand()}${agentPart} --session-id ${sessionId}${flagsSuffix(flags, model)}`;
+ }
+ 
+ export function buildClaudeResumeCommand({
+@@ -95,7 +105,7 @@ export function buildClaudeResumeCommand({
+   flags = '',
+   model,
+ }: HarnessResumeOpts): string {
+-  return `claude --resume ${sessionId}${flagsSuffix(flags, model)}`;
++  return `${claudeCommand()} --resume ${sessionId}${flagsSuffix(flags, model)}`;
+ }
+ 
+ export function buildClaudeContinueCommand({
+@@ -103,5 +113,5 @@ export function buildClaudeContinueCommand({
+   flags = '',
+   model,
+ }: HarnessResumeOpts): string {
+-  return `claude --continue --session-id ${sessionId}${flagsSuffix(flags, model)}`;
++  return `${claudeCommand()} --continue --session-id ${sessionId}${flagsSuffix(flags, model)}`;
+ }
+-- 
+2.50.1
+

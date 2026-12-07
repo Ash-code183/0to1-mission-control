@@ -46,6 +46,15 @@ its port can run commands as your user. Every default exists because of this fac
 - Prompt injection is real. A web page, an issue or a file can contain text that tells an agent
   to do something. Review diffs before you merge. Give agents only the repos and keys they need.
 - Run a server install under its own user account, without `sudo` rights where you can.
+- **Per-action approval.** Setup asks once: "Let agents work without asking for each action?"
+  Agents run in background terminals, so they cannot stop for an "Allow" click on every file edit
+  or command. **Yes** (the default) starts Claude agents in skip-permissions mode: they edit files
+  and run commands as your user, inside their task folder, without asking. **No** keeps Claude's
+  approval prompts: each agent waits on every tool use until you approve it in its dashboard
+  terminal. Change it later: `0to1 config set agents.autonomous false`, then `0to1 setup`.
+- For sessions the dashboard starts, and only those, Mission Control answers Claude's first-run
+  questions up front: the first-run wizard, "Do you trust this folder?" (for that session's folder
+  only) and the one-time skip-permissions warning. Sessions you start yourself are not touched.
 
 ## Private mode
 

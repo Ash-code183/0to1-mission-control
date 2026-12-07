@@ -18,8 +18,9 @@ export async function doctor(ctx) {
   }
   if (prov.id === 'openai-compatible') out.push({ name: 'private endpoint', ok: !!prov.api, detail: prov.api || 'not set', fix: '0to1 config set private.endpoint <url>' });
   const chain = keyChain(ctx);
-  out.push({ name: 'private keys', ok: chain.length > 0, detail: chain.length ? chain.map((l) => (l.kind === 'paid' ? 'paid' : l.slot)).join(' → ') : 'no key', fix: '0to1 keys add' });
+  // Private mode is optional until you add a key: warn, never fail.
+  out.push({ name: 'private keys', ok: true, warn: chain.length === 0, detail: chain.length ? chain.map((l) => (l.kind === 'paid' ? 'paid' : l.slot)).join(' → ') : 'no key yet (private mode is off until you add one)', fix: '0to1 keys add' });
   const healthy = await isHealthy(ctx);
-  out.push({ name: 'private proxy', ok: healthy, detail: healthy ? proxyUrl(ctx) : 'not running', fix: '0to1 private up' });
+  out.push({ name: 'private proxy', ok: true, warn: !healthy, detail: healthy ? proxyUrl(ctx) : 'not running (it starts with: 0to1 private up)', fix: '0to1 private up' });
   return out;
 }

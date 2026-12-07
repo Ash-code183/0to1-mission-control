@@ -17,11 +17,19 @@ if [ -z "${MC_APP:-}" ]; then
   else MC_APP="$(cd "$(dirname "$(readlink -f "$SELF" 2>/dev/null || echo "$SELF")")/../../.." 2>/dev/null && pwd)"; fi
 fi
 export MC_HOME MC_APP
+# node for our helpers: the env pin, else the file pin, else PATH.
+if [ -z "${MC_NODE:-}" ] || [ ! -x "${MC_NODE:-}" ]; then
+  MC_NODE="$(head -n 1 "$SELF_DIR/.node" 2>/dev/null)"; [ -x "$MC_NODE" ] || MC_NODE="node"
+fi
+export MC_NODE
 die() { echo "model router: $*" >&2; exit 2; }
 
 # The real claude: the first `claude` on PATH that is not this shim.
 find_real() {
   if [ -n "${MC_REAL_CLAUDE:-}" ] && [ -x "$MC_REAL_CLAUDE" ]; then printf '%s\n' "$MC_REAL_CLAUDE"; return 0; fi
+  # Pinned by `0to1 start` (agent terminals may have a stale environment or a login-shell PATH).
+  local pin; pin="$(head -n 1 "$SELF_DIR/.real-claude" 2>/dev/null)"
+  if [ -n "$pin" ] && [ -x "$pin" ]; then printf '%s\n' "$pin"; return 0; fi
   local d c; local IFS=:
   for d in $PATH; do
     c="${d:-.}/claude"
@@ -71,14 +79,14 @@ if [ -n "$PRIV" ]; then
   done
   export MC_REAL_CLAUDE="$REAL"
   if [ -x "$CLI" ]; then exec "$CLI" private "$PRIV" "${pargs[@]}"; fi
-  exec node "$CLI" private "$PRIV" "${pargs[@]}"
+  exec "${MC_NODE:-node}" "$CLI" private "$PRIV" "${pargs[@]}"
 fi
 
 # ---- provider models: --model <provider>:<alias> ----
 ROUTED=""
 if [[ "$MODEL" =~ ^([a-z][a-z0-9-]*):(.+)$ ]] && [ -f "$MC_HOME/providers.json" ]; then
   PROV="${BASH_REMATCH[1]}"; ALIAS="${BASH_REMATCH[2]}"
-  OUT="$(node "$MC_APP/modules/router/lib/shim-helper.mjs" resolve "$PROV" "$ALIAS")"; rc=$?
+  OUT="$("${MC_NODE:-node}" "$MC_APP/modules/router/lib/shim-helper.mjs" resolve "$PROV" "$ALIAS")"; rc=$?
   if [ "$rc" = 0 ]; then
     # Never send the Claude account credential to a third party.
     unset CLAUDE_CODE_OAUTH_TOKEN ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN
@@ -108,20 +116,33 @@ fi
 # ---- engine sessions: unattended start, memory settings + worker prompt ----
 TASK_ID="${OCTOMUX_TASK_ID:-}"   # engine-internal: set for task agents
 HELPER="$MC_APP/modules/router/lib/shim-helper.mjs"
+# Is this a session the dashboard started? The engine sets no task variable in agent terminals, and
+# task worktrees live inside the user's repos, so detect it by what only the engine does:
+#   - it runs every agent inside its private tmux server (<home>/engine/run/tmux.sock), or
+#   - it passes --plugin-dir <home>/engine/runtime/<ver>/plugin.
 ENGINE_SESSION=0
 [ -n "$TASK_ID" ] && ENGINE_SESSION=1
-case "$PWD/" in "$MC_HOME/engine/"*) ENGINE_SESSION=1 ;; esac
+case "$PWD/" in "$MC_HOME/engine/"*) ENGINE_SESSION=1 ;; esac   # folders the engine owns (chats, orchestrator)
+case "${TMUX%%,*}" in "$MC_HOME/engine/run/"*|*/octomux-*/tmux.sock) ENGINE_SESSION=1 ;; esac  # engine-internal: hashed socket dir name
+prev=""; for a in "$@"; do
+  [ "$prev" = "--plugin-dir" ] && case "$a" in "$MC_HOME/engine/runtime/"*) ENGINE_SESSION=1 ;; esac
+  case "$a" in --plugin-dir="$MC_HOME/engine/runtime/"*) ENGINE_SESSION=1 ;; esac
+  prev="$a"
+done
 SFILE=""
+IS_TASK=0
 if [ "$ENGINE_SESSION" = 1 ]; then
   # A background agent cannot answer the first-run wizard or the folder-trust question: answer them
   # for this folder only. Never fatal.
-  node "$HELPER" prep-session "$PWD" >/dev/null 2>&1 || true
+  "${MC_NODE:-node}" "$HELPER" prep-session "$PWD" >/dev/null 2>&1 || true
   KIND=plain; MEM=""
-  if [ -n "$TASK_ID" ]; then KIND=task; MEM="$MC_HOME/memory/settings-task.json"
-  else case "$PWD/" in "$MC_HOME/engine/chats/"*) KIND=chat; MEM="$MC_HOME/memory/settings-chat.json" ;; esac
-  fi
+  case "$PWD/" in
+    "$MC_HOME/engine/chats/"*) KIND=chat; MEM="$MC_HOME/memory/settings-chat.json" ;;
+    "$MC_HOME/engine/"*) KIND=plain ;;                       # orchestrator and other engine-owned folders
+    *) KIND=task; IS_TASK=1; MEM="$MC_HOME/memory/settings-task.json" ;;   # a task worktree in a repo
+  esac
   [ -f "$MEM" ] || MEM=""
-  SFILE="$(node "$HELPER" session-settings "$KIND" "$MEM" 2>/dev/null)" || SFILE="$MEM"
+  SFILE="$("${MC_NODE:-node}" "$HELPER" session-settings "$KIND" "$MEM" 2>/dev/null)" || SFILE="$MEM"
 fi
 if [ -n "$SFILE" ]; then
   out=(); prev=""; had=0
@@ -131,7 +152,7 @@ if [ -n "$SFILE" ]; then
     if [ -n "$theirs" ] && [ "$had" = 0 ]; then
       had=1
       # Both files apply: merge them (the caller's values win; hooks from both run).
-      if merged="$(node "$MC_APP/modules/router/lib/shim-helper.mjs" merge-settings "$SFILE" "$theirs" 2>/dev/null)" && [ -n "$merged" ]; then
+      if merged="$("${MC_NODE:-node}" "$MC_APP/modules/router/lib/shim-helper.mjs" merge-settings "$SFILE" "$theirs" 2>/dev/null)" && [ -n "$merged" ]; then
         if [ "$prev" = "--settings" ]; then out+=("$merged"); else out+=("--settings=$merged"); fi
       else out+=("$a"); fi   # merge failed: keep the caller's settings untouched
     else out+=("$a"); fi
@@ -140,7 +161,7 @@ if [ -n "$SFILE" ]; then
   if [ "$had" = 1 ]; then set -- "${out[@]}"; else set -- --settings "$SFILE" "$@"; fi
 fi
 WORKER="$MC_APP/modules/roles/worker.md"
-if [ -n "$TASK_ID" ] && [ -f "$WORKER" ]; then
+if [ "$IS_TASK" = 1 ] && [ -f "$WORKER" ]; then
   out=(); prev=""; had=0
   for a in "$@"; do
     if [ "$prev" = "--append-system-prompt" ] && [ "$had" = 0 ]; then had=1; out+=("$(cat "$WORKER")"$'\n\n'"$a")

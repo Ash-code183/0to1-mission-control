@@ -274,7 +274,11 @@ test('proxy config: daily keys first, paid key last, written without any key val
   for (const v of Object.values(env).filter((x) => /key|secret|sk-mc/.test(x))) assert.ok(!joined.includes(v), 'no key value in docker argv');
   assert.ok(joined.includes(`--name ${CONTAINER} `) && joined.includes('-p 127.0.0.1:4111:4000') && joined.includes('-e VENICE_DAILY_1 '));
   assert.ok(joined.includes(`${path.join(ctx.paths.private, 'usage.jsonl')}:/usage/usage.jsonl`));
-  assert.deepEqual(uvxArgs(ctx).slice(0, 3), ['--from', `litellm[proxy]==${LITELLM_VERSION}`, 'litellm']);
+  // Python >= 3.12: on 3.11 the proxy's built-in request limiter crashes on every call
+  assert.deepEqual(uvxArgs(ctx).slice(0, 5), ['--python', '3.12', '--from', `litellm[proxy]==${LITELLM_VERSION}`, 'litellm']);
+  ctx.set('private.python', '3.13');
+  assert.deepEqual(uvxArgs(ctx).slice(0, 2), ['--python', '3.13']);
+  ctx.set('private.python', '');
   assert.ok(uvxArgs(ctx).join(' ').includes('--host 127.0.0.1 --port 4111'));
 
   // if PyYAML is on this machine, check that a YAML reader sees the same document
@@ -620,4 +624,26 @@ test('setup hook: creates the private folders (0700) and files; safe to run twic
   assert.ok(fs.existsSync(pp.settings) && fs.existsSync(pp.mcp) && fs.existsSync(path.join(pp.plugin, '.claude-plugin', 'plugin.json')));
   assert.ok(lines.some((l) => l.includes('0to1 keys add')));
   assert.ok(!fs.existsSync(configFile(ctx))); // no key yet → no proxy config, and no proxy start
+});
+
+test('prepareClaudeConfig: approves only our proxy key (last 20 chars) in the private config', async () => {
+  const { prepareClaudeConfig } = await import('../lib/launcher.mjs');
+  const { makeCtx } = await import('../../../cli/lib/ctx.mjs');
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'mc-priv-cfg-'));
+  const ctx = makeCtx({ home });
+  const key = 'sk-local-proxy-key-0123456789abcdefghij';
+  const dir = prepareClaudeConfig(ctx, '/w/chat1', key);
+  const f = path.join(dir, '.claude.json');
+  let doc = JSON.parse(fs.readFileSync(f, 'utf8'));
+  assert.deepEqual(doc.customApiKeyResponses.approved, [key.slice(-20)]);
+  assert.equal(doc.projects['/w/chat1'].hasTrustDialogAccepted, true);
+  // keeps other entries, removes a previous rejection of our key, never duplicates
+  doc.customApiKeyResponses = { approved: ['other-approved-key-00'], rejected: [key.slice(-20), 'x'] };
+  fs.writeFileSync(f, JSON.stringify(doc));
+  prepareClaudeConfig(ctx, '/w/chat1', key);
+  prepareClaudeConfig(ctx, '/w/chat1', key);
+  doc = JSON.parse(fs.readFileSync(f, 'utf8'));
+  assert.deepEqual(doc.customApiKeyResponses.approved, ['other-approved-key-00', key.slice(-20)]);
+  assert.deepEqual(doc.customApiKeyResponses.rejected, ['x']);
+  assert.equal(fs.statSync(f).mode & 0o777, 0o600);
 });

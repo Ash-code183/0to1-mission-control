@@ -141,9 +141,15 @@ export function dockerRunArgs(ctx, envNames) {
   return args;
 }
 
+// The proxy needs Python ≥ 3.12: on 3.11 (the system Python of Debian 12 and others) LiteLLM's built-in
+// request limiter crashes on every call ("super(type, obj): obj must be an instance or subtype of type").
+// uv downloads this Python once if the machine lacks it. Override: private.python.
+export const PROXY_PYTHON = '3.12';
+
 export function uvxArgs(ctx) {
   const version = ctx.get('private.litellmVersion') || LITELLM_VERSION;
-  return ['--from', `litellm[proxy]==${version}`, 'litellm', '--config', configFile(ctx), '--host', '127.0.0.1', '--port', String(proxyPort(ctx))];
+  const python = ctx.get('private.python') || PROXY_PYTHON;
+  return ['--python', python, '--from', `litellm[proxy]==${version}`, 'litellm', '--config', configFile(ctx), '--host', '127.0.0.1', '--port', String(proxyPort(ctx))];
 }
 
 /** 'docker' | 'uvx' | null. Config private.runner forces one. */

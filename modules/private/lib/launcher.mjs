@@ -89,7 +89,7 @@ export function writeSettings(ctx) {
 }
 
 /** Pre-accept onboarding and folder trust in the PRIVATE config only, so an engine chat never stalls on a dialog. */
-export function prepareClaudeConfig(ctx, cwd) {
+export function prepareClaudeConfig(ctx, cwd, proxyKey = null) {
   const pp = privatePaths(ctx);
   ensureDir(pp.claude, 0o700);
   fs.chmodSync(pp.root, 0o700);
@@ -99,7 +99,18 @@ export function prepareClaudeConfig(ctx, cwd) {
   doc.hasCompletedOnboarding = true;
   doc.bypassPermissionsModeAccepted = true;
   doc.theme ??= 'dark';
-  ((doc.projects ??= {})[cwd] ??= {}).hasTrustDialogAccepted = true;
+  const proj = ((doc.projects ??= {})[cwd] ??= {});
+  proj.hasTrustDialogAccepted = true;
+  proj.hasCompletedProjectOnboarding = true;
+  // Claude asks once per custom API key ("Detected a custom API key … use it?"). The only key here is
+  // our own local proxy key, so approve exactly that one (Claude records approvals by the last 20
+  // characters) in this private config only.
+  if (proxyKey) {
+    const tail = String(proxyKey).slice(-20);
+    const r = (doc.customApiKeyResponses ??= {});
+    r.approved = [...new Set([...(r.approved ?? []), tail])];
+    r.rejected = (r.rejected ?? []).filter((x) => x !== tail);
+  }
   writeJson(file, doc, 0o600);
   return pp.claude;
 }
@@ -231,6 +242,11 @@ export function findRealClaude(ctx, env = process.env) {
     try { const st = fs.statSync(f); return st.isFile() && (st.mode & 0o111) && !isShim(f); } catch { return false; }
   };
   if (env.MC_REAL_CLAUDE && ok(env.MC_REAL_CLAUDE)) return env.MC_REAL_CLAUDE;
+  // Pinned by `0to1 start`: agent terminals can be login shells whose PATH misses it.
+  try {
+    const pin = fs.readFileSync(path.join(ctx.paths.bin, '.real-claude'), 'utf8').trim();
+    if (pin && ok(pin)) return pin;
+  } catch { /* no pin yet */ }
   for (const dir of (env.PATH || '').split(':')) {
     if (path.resolve(dir || '.') === path.resolve(ctx.paths.bin)) continue;
     const f = path.join(dir || '.', 'claude');
@@ -287,7 +303,7 @@ export async function launch(ctx, model, userArgs, { env = process.env, cwd = pr
   const lean = env.MC_PRIVATE_LEAN === '1';
   const token = masterKey(ctx);
   const settings = writeSettings(ctx);
-  const configDir = prepareClaudeConfig(ctx, cwd);
+  const configDir = prepareClaudeConfig(ctx, cwd, token);
   const mcp = lean ? null : await writeMcpConfig(ctx);
   if (!lean) {
     try { syncSkills(ctx); } catch (err) { ctx.log.warn(`private skills not refreshed: ${err.message}`); }

@@ -16,6 +16,13 @@ ENGINE_BIN=$(ls /opt/mc-engine/mc-engine-linux-* | head -1)
 SOCK="$H/engine/run/tmux.sock"
 tm() { tmux -S "$SOCK" "$@"; }
 pane() { tm capture-pane -p -t "$1" -S -200 2>/dev/null; }
+# Real Claude agent processes: pid list (cmdline starts with the real binary), read via /proc.
+agent_pids() { pgrep -f '^/opt/claude/claude' 2>/dev/null; }
+agent_args() { tr '\0' '\n' < "/proc/$1/cmdline" 2>/dev/null; }
+agent_cwd() { readlink "/proc/$1/cwd" 2>/dev/null; }
+# Wait until Claude shows its input prompt in a pane, then type like a person: text, pause, Enter.
+pane_ready() { tm capture-pane -p -J -t "$1" 2>/dev/null | grep -qE 'bypass permissions|for shortcuts|^❯'; }
+ask_pane() { local s=$1 q=$2; wait_for 120 pane_ready "$s" || return 1; sleep 2; tm send-keys -t "$s" -l "$q"; sleep 1; tm send-keys -t "$s" Enter; }
 wait_for() { local secs=$1; shift; for _ in $(seq 1 "$secs"); do "$@" >/dev/null 2>&1 && return 0; sleep 1; done; return 1; }
 
 section "machine"
@@ -34,7 +41,9 @@ check "0to1 linked for agents" test -x "$H/bin/0to1"
 check "claude shim installed" test -x "$H/bin/claude"
 for pl in chat-keeper chat-rename jobs handoffs; do check "engine manifest lists plugin $pl" grep -q "id: $pl" "$H/engine/octomux.yml"; done # engine-internal
 check "designer agent linked into ~/.claude/agents" test -L "$HOME/.claude/agents/designer.md"
-check "playbook block added to ~/.claude/CLAUDE.md" grep -q "0to1" "$HOME/.claude/CLAUDE.md"
+check "playbook installed as a real rule file" test -f "$HOME/.claude/rules/0to1-playbook.md" -a ! -L "$HOME/.claude/rules/0to1-playbook.md"
+check "no symlinks in ~/.claude/rules (no external-include prompt)" bash -c "! find '$HOME/.claude/rules' -type l | grep -q ."
+check "setup did not edit ~/.claude/CLAUDE.md" bash -c "! grep -q '0to1:playbook' '$HOME/.claude/CLAUDE.md' 2>/dev/null"
 check "memory settings for chats written" test -f "$H/memory/settings-chat.json"
 check "memory settings for tasks written" test -f "$H/memory/settings-task.json"
 check "no setup output leaks the engine's upstream name" bash -c "! grep -qi 'octomux' /tmp/install.log" # engine-internal: brand-rule check
@@ -53,9 +62,9 @@ priv_run() { timeout 240 0to1 private venice-glm-flash-uncensored -p "Reply with
 out=$(priv_run)
 if echo "$out" | grep -q "E2E-PRIVATE-OK"; then pass "private headless run answers (first try)"
 else
-  echo "first try failed: $(echo "$out" | head -2)"; echo "----- proxy log (tail) -----"; tail -40 "$H"/private/proxy/*.log 2>/dev/null; echo "----------------------------"
+  echo "first try failed: $(echo "$out" | head -2)"; echo "----- proxy log (tail) -----"; tail -40 "$H/logs/private-proxy.log" 2>/dev/null; echo "----------------------------"
   sleep 10; out=$(priv_run)
-  echo "$out" | grep -q "E2E-PRIVATE-OK" && fail "private headless run failed on the FIRST request, retry worked (startup race)" || { fail "private headless run (got: $(echo "$out" | head -3))"; tail -15 /tmp/priv.err; echo "----- proxy log (tail) -----"; tail -60 "$H"/private/proxy/*.log 2>/dev/null; }
+  echo "$out" | grep -q "E2E-PRIVATE-OK" && fail "private headless run failed on the FIRST request, retry worked (startup race)" || { fail "private headless run (got: $(echo "$out" | head -3))"; tail -15 /tmp/priv.err; echo "----- proxy log (tail) -----"; tail -60 "$H/logs/private-proxy.log" 2>/dev/null; }
 fi
 0to1 private egress 200 > /tmp/egress.log 2>&1
 check "egress log exists" test -s /tmp/egress.log
@@ -81,23 +90,40 @@ cid=$(echo "$chat" | jq -r '.id // .chat.id // empty')
 sess=""; for _ in $(seq 1 30); do sess=$(tm list-sessions -F '#S' 2>/dev/null | grep -F "$cid" | head -1); [ -n "$sess" ] && break; sleep 1; done
 [ -n "$sess" ] && pass "chat terminal started ($sess)" || fail "chat terminal not found"
 if [ -n "$sess" ]; then
-  wait_for 60 bash -c "tmux -S '$SOCK' capture-pane -p -t '$sess' | grep -qE '>|│'" || true
-  sleep 5
-  tm send-keys -t "$sess" "Reply with exactly the text E2E-CHAT-OK and nothing else." Enter
-  if wait_for 150 bash -c "tmux -S '$SOCK' capture-pane -p -t '$sess' -S -200 | grep -v 'Reply with exactly' | grep -q 'E2E-CHAT-OK'"; then pass "private chat answers in the dashboard terminal"
+  ask_pane "$sess" "What is six times seven? Answer with the letters ANS, a dash, then the number in digits. Nothing else." || { fail "private chat never showed its prompt"; pane "$sess" | tail -25; }
+  # The answer (ANS-42) appears nowhere in the prompt, so only a real model reply can match.
+  if wait_for 150 bash -c "tmux -S '$SOCK' capture-pane -p -J -t '$sess' -S -200 | grep -q 'ANS-42'"; then pass "private chat answers in the dashboard terminal (computed ANS-42)"
   else fail "private chat did not answer"; echo "----- pane -----"; pane "$sess" | tail -40; echo "----------------"; fi
   if ls "$H/private/sticky.d" 2>/dev/null | grep -q .; then pass "chat folder pinned private (sticky)"
-  else fail "chat folder pinned private (sticky)"; echo "sticky.d: $(ls -la "$H/private/sticky.d" 2>&1 | tail -n +2)"; echo "private dir: $(ls -la "$H/private" 2>&1 | tail -n +2)"; echo "claude processes:"; ps -eo args | grep -E '[c]laude|[0]to1.mjs private' | cut -c1-300; fi
+  else fail "chat folder pinned private (sticky)"; echo "sticky.d: $(ls -la "$H/private/sticky.d" 2>&1 | tail -n +2)"; echo "private dir: $(ls -la "$H/private" 2>&1 | tail -n +2)"; echo "agent processes:"; for pid in $(agent_pids); do echo "  $pid cwd=$(agent_cwd $pid)"; done; fi
 fi
 
-section "task on a provider model (worktree, worker prompt, memory hook)"
+section "dashboard chat on a provider model (router path, chat memory)"
 rm -rf /tmp/repo && mkdir -p /tmp/repo && cd /tmp/repo && git init -q && echo "# demo" > README.md && git add . && git commit -qm init && cd "$HOME"
-PKEY_NAME=PRIVATE_PROXY_KEY
 cat > "$H/providers.json" <<JSON
 { "version": 1, "providers": { "local": { "label": "Local proxy", "base_url": "http://127.0.0.1:4111",
-  "key": "$PKEY_NAME", "auth": "token", "models": { "glm": "venice-glm-flash-uncensored" },
+  "key": "PRIVATE_PROXY_KEY", "auth": "token", "models": { "glm": "venice-glm-flash-uncensored" },
   "small_fast_model": "venice-glm-flash-uncensored" } } }
 JSON
+# Seed shared memory as if an earlier chat had learned something, then ask a NEW chat about it.
+mkdir -p "$H/memory/shared" "$H/memory/chats"
+printf -- '---\nname: e2e-codeword\ndescription: The end-to-end test codeword\nmetadata:\n  type: reference\n---\nThe E2E codeword is PELICAN-7.\n' > "$H/memory/shared/e2e-codeword.md"
+printf -- '- [E2E codeword](e2e-codeword.md) — the E2E codeword is PELICAN-7\n' >> "$H/memory/shared/MEMORY.md"
+printf -- '# Pricing page rewrite\nchat: earlierchat01 | updated: %s\nSummary: decided to ship the ZEBRA-3 pricing layout\n' "$(date -u +%FT%TZ)" > "$H/memory/chats/earlierchat01.md"
+pchat=$(curl -fsS -X POST "$URL/api/chats" -H 'content-type: application/json' -d '{"label":"e2e provider chat","harness_id":"claude-code","model":"local:glm"}' | jq -r '.id // empty')
+psess="octomux-chat-$pchat" # engine-internal: session name
+if [ -n "$pchat" ] && ask_pane "$psess" "Check your memory. What is the E2E codeword? Answer with ANS- followed by the codeword. Nothing else."; then
+  # PELICAN-7 is only in shared memory, never in the prompt: a match proves routing AND cross-chat memory.
+  wait_for 150 bash -c "tmux -S '$SOCK' capture-pane -p -J -t '$psess' -S -200 | grep -q 'ANS-PELICAN-7'" && pass "new chat recalls a fact from shared memory (ANS-PELICAN-7)" || { fail "new chat did not recall shared memory"; pane "$psess" | tail -25; }
+else fail "provider chat never showed its prompt"; pane "$psess" | tail -25; fi
+CPID=""; for pid in $(agent_pids); do [ "$(agent_cwd $pid)" = "$H/engine/chats/$pchat" ] && CPID=$pid; done
+CARGS=$(agent_args "$CPID"); CSET=$(echo "$CARGS" | awk 'p{print; p=0} /^--settings$/{p=1}')
+[ -n "$CSET" ] && grep -q autoMemoryDirectory "$CSET" && grep -q session-start.mjs "$CSET" && pass "chat agent got shared memory + roster hook" || { fail "chat agent memory settings (file: $CSET)"; }
+PSLUG=$(printf '%s' "$H/engine/chats/$pchat" | sed 's/[^A-Za-z0-9]/-/g')
+check "recent-chats roster injected into the new chat (ZEBRA-3)" bash -c "grep -lq 'ZEBRA-3' '$HOME/.claude/projects/$PSLUG'/*.jsonl"
+check "chat folder trusted up front (no prompt)" bash -c "jq -e --arg d '$H/engine/chats/$pchat' '.projects[\$d].hasTrustDialogAccepted == true' '$HOME/.claude.json'"
+
+section "task on a provider model (worktree, worker prompt, memory hook)"
 task=$(curl -fsS -X POST "$URL/api/tasks" -H 'content-type: application/json' -d '{"title":"e2e task","repo_path":"/tmp/repo","model":"local:glm","initial_prompt":"Create a file named E2E.txt in the current directory whose only content is E2E-TASK-OK. Use the Write tool. Then stop."}')
 tid=$(echo "$task" | jq -r '.id // .task.id // empty')
 [ -n "$tid" ] && pass "task created ($tid)" || fail "task create (got: ${task:0:300})"
@@ -106,11 +132,14 @@ else
   fail "task agent did not finish"
   ts=$(tm list-sessions -F '#S' 2>/dev/null | grep -F "$tid" | head -1); [ -n "$ts" ] && { echo "----- task pane -----"; pane "$ts" | tail -40; echo "---------------------"; }
 fi
-check "task agent got the worker prompt" bash -c "ps -eo args | grep -F 'append-system-prompt' | grep -qi 'definition of done\\|done'"
+TPID=""; for pid in $(agent_pids); do case "$(agent_cwd $pid)" in */.worktrees/*|/tmp/repo*) TPID=$pid ;; esac; done
+[ -n "$TPID" ] && pass "task agent process found (pid $TPID, cwd $(agent_cwd $TPID))" || fail "task agent process not found"
+TARGS=$(agent_args "$TPID")
+echo "$TARGS" | grep -q 'Task worker rules (Mission Control)' && pass "task agent got the worker prompt" || fail "task agent got the worker prompt"
 # The engine passes its own --settings; the shim merges ours into a session-settings / merged file.
-SFILES=$(ps -eo args | grep -F "$tid" -m0 >/dev/null; ps -eo args | grep -oE -- "--settings[= ][^ ]+" | sed -E 's/--settings[= ]//' | sort -u)
+SFILES=$(echo "$TARGS" | awk 'p{print; p=0} /^--settings$/{p=1}'; echo "$TARGS" | sed -n 's/^--settings=//p')
 if [ -n "$SFILES" ] && echo "$SFILES" | xargs -r cat 2>/dev/null | grep -q 'session-start.mjs'; then pass "task agent got the memory settings (merged --settings has the memory hook)"
-else fail "task agent got the memory settings"; echo "settings files seen: $SFILES"; ps -eo args | grep -E '[c]laude' | cut -c1-300; fi
+else fail "task agent got the memory settings"; echo "settings files seen: $SFILES"; echo "task agent args:"; echo "$TARGS" | cut -c1-160 | head -20; fi
 check "session settings skip the bypass-mode warning" bash -c "echo \"$SFILES\" | xargs -r cat 2>/dev/null | grep -q skipDangerousModePermissionPrompt"
 check "memory hook prints valid JSON" bash -c "node \"$H/app/modules/memory/hooks/session-start.mjs\" --kind chat --home \"$H\" </dev/null | jq -e '.hookSpecificOutput.hookEventName == \"SessionStart\"'"
 

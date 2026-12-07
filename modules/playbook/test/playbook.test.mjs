@@ -136,10 +136,10 @@ test('block: a CLAUDE.md that we created is removed again on uninstall', () => {
   assert.ok(!fs.existsSync(claudeMd));
 });
 
-test('links: install is idempotent, foreign files are never replaced, uninstall removes only ours', () => {
+test('rule files: real files with our marker; idempotent; foreign files never replaced; uninstall removes only ours', () => {
   const ctx = ctxWith();
   inst.renderPlaybook(ctx);
-  const { claudeRules, rulesOut } = inst.locations(ctx);
+  const { claudeRules } = inst.locations(ctx);
   fs.mkdirSync(claudeRules, { recursive: true });
   const userRule = path.join(claudeRules, 'my-rule.md');
   const foreign = path.join(claudeRules, '0to1-house-rules.md');
@@ -147,17 +147,59 @@ test('links: install is idempotent, foreign files are never replaced, uninstall 
   fs.writeFileSync(userRule, 'mine');
   fs.writeFileSync(foreign, 'a real file with our prefix');
   fs.symlinkSync(userRule, elsewhere);
-  const r1 = inst.installLinks(ctx);
-  assert.equal(r1.linked.length, 3);
+  const r1 = inst.installRules(ctx);
   assert.deepEqual(r1.skipped, [foreign]);
   assert.equal(read(foreign), 'a real file with our prefix');
-  assert.equal(fs.readlinkSync(path.join(claudeRules, '0to1-skill-routing.md')), path.join(rulesOut, 'skill-routing.md'));
-  const r2 = inst.installLinks(ctx);
-  assert.deepEqual(r2.linked.sort(), r1.linked.sort());
-  const removed = inst.removeLinks(ctx);
-  assert.equal(removed.length, 3);
+  const pb = path.join(claudeRules, '0to1-playbook.md');
+  assert.ok(fs.lstatSync(pb).isFile(), 'a real file, never a symlink (symlinks outside ~/.claude trigger an import prompt)');
+  assert.ok(read(pb).includes(inst.MARKER));
+  // front matter stays first so Claude still reads `paths:`
+  const dr = read(path.join(claudeRules, '0to1-design-routing.md'));
+  if (dr.startsWith('---')) assert.ok(dr.indexOf(inst.MARKER) > dr.indexOf('\n---\n', 3));
+  const r2 = inst.installRules(ctx);
+  assert.equal(r2.written.length, 0);
+  assert.equal(r2.unchanged.length, r1.written.length);
+  // a re-render with new content refreshes our files
+  fs.appendFileSync(path.join(inst.locations(ctx).rulesOut, 'skill-routing.md'), '\nextra\n');
+  assert.equal(inst.fileState(ctx, inst.ruleFiles(ctx).find((f) => f.name === 'skill-routing.md')), 'stale');
+  assert.equal(inst.installRules(ctx).written.length, 1);
+  const removed = inst.removeRules(ctx);
+  assert.equal(removed.length, r1.written.length);
   assert.deepEqual(fs.readdirSync(claudeRules).sort(), ['0to1-elsewhere.md', '0to1-house-rules.md', 'my-rule.md']);
   for (const f of [userRule, foreign, elsewhere]) fs.rmSync(f);
+});
+
+test('migration: an older install (@import block + symlinks) becomes rule files; the user text stays', () => {
+  const ctx = ctxWith();
+  inst.renderPlaybook(ctx);
+  const loc = inst.locations(ctx);
+  fs.mkdirSync(loc.claudeRules, { recursive: true });
+  fs.writeFileSync(loc.claudeMd, '# Mine\n');
+  inst.installBlock(ctx);                                        // what the old version did
+  const legacy = path.join(loc.claudeRules, '0to1-house-rules.md');
+  fs.symlinkSync(path.join(loc.rulesOut, 'house-rules.md'), legacy);
+  assert.equal(inst.isConnected(ctx), false);
+  const r = inst.installRules(ctx);
+  assert.ok(r.migrated.includes('CLAUDE.md @import block'));
+  assert.ok(r.migrated.includes(legacy));
+  assert.equal(read(loc.claudeMd), '# Mine\n', 'only our block is removed');
+  assert.ok(fs.lstatSync(legacy).isFile());
+  assert.equal(inst.isConnected(ctx), true);
+  inst.uninstall(ctx);
+  fs.rmSync(loc.claudeMd); // tests share one HOME: leave it as we found it
+});
+
+test('no external includes: nothing we install in ~/.claude/rules resolves outside ~/.claude', () => {
+  const ctx = ctxWith();
+  inst.renderPlaybook(ctx);
+  inst.installRules(ctx);
+  const { claudeRules } = inst.locations(ctx);
+  for (const f of fs.readdirSync(claudeRules)) {
+    const full = path.join(claudeRules, f);
+    assert.ok(!fs.lstatSync(full).isSymbolicLink(), `${f} must not be a symlink`);
+    assert.doesNotMatch(read(full), /^@/m, `${f} must not import other files`);
+  }
+  inst.uninstall(ctx);
 });
 
 test('setup + doctor: connect, check, run twice, uninstall', async () => {
@@ -165,16 +207,18 @@ test('setup + doctor: connect, check, run twice, uninstall', async () => {
   const bad = await doctor(ctx);
   assert.ok(bad.some((c) => !c.ok));
   await setup(ctx);
-  const snapshot = read(inst.locations(ctx).claudeMd);
+  const loc = inst.locations(ctx);
+  const snapshot = fs.readdirSync(loc.claudeRules).sort().map((f) => read(path.join(loc.claudeRules, f))).join('|');
   await setup(ctx);
-  assert.equal(read(inst.locations(ctx).claudeMd), snapshot);
+  assert.equal(fs.readdirSync(loc.claudeRules).sort().map((f) => read(path.join(loc.claudeRules, f))).join('|'), snapshot);
+  assert.ok(!fs.existsSync(loc.claudeMd), 'setup never touches ~/.claude/CLAUDE.md');
   const good = await doctor(ctx);
   assert.deepEqual(good.filter((c) => !c.ok), []);
-  assert.equal(good.length, 2 + inst.ruleNames().length);
+  assert.equal(good.length, 1 + inst.ruleFiles(ctx).length);
   const r = inst.uninstall(ctx);
-  assert.equal(r.block, true);
-  assert.equal(r.links.length, inst.ruleNames().length);
-  assert.ok(fs.existsSync(inst.locations(ctx).harness), 'rendered files stay after uninstall');
+  assert.equal(r.block, false);
+  assert.equal(r.rules.length, inst.ruleFiles(ctx).length);
+  assert.ok(fs.existsSync(loc.harness), 'rendered files stay after uninstall');
 });
 
 test('setup: saying no leaves ~/.claude untouched', async () => {

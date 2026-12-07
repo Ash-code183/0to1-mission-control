@@ -14,6 +14,9 @@ import { installedMode } from './lib/svc.mjs';
 import { runInstall as installServiceCmd } from './service.mjs';
 import { runDoctor, printDoctor } from './doctor.mjs';
 
+// Built-in doctor checks that never make setup fail.
+const NON_BLOCKING = new Set(['disk space', 'engine reachable']);
+
 export const CLAUDE_TOKEN = 'CLAUDE_CODE_OAUTH_TOKEN';
 
 /** Every environment variable setup reads. Shown by `0to1 setup --help`. */
@@ -398,8 +401,17 @@ export default {
     state.completedAt = new Date().toISOString();
     state.version = appVersion(ctx.app);
     save();
-    if (report.ok && !hookFailures) nextSteps(ctx);
-    else console.log('\nFix the items above, then run "0to1 setup" again. It asks only for what is missing.');
-    return report.ok && !hookFailures ? 0 : 1;
+    // Setup fails only when setup itself failed: a module's setup step, or a broken foundation
+    // (engine binary, prerequisites, permissions, config). Other findings (no key yet, disk nearly
+    // full, dashboard not started) are a to-do list, not a failed setup.
+    const blocking = report.checks.filter((c) => !c.ok && !c.module && !NON_BLOCKING.has(c.name));
+    const todo = report.checks.filter((c) => !c.ok).length - blocking.length;
+    if (!blocking.length && !hookFailures) {
+      if (todo) console.log(`\nSetup is done. ${todo} item${todo > 1 ? 's' : ''} above need${todo > 1 ? '' : 's'} attention before every feature works.`);
+      nextSteps(ctx);
+      return 0;
+    }
+    console.log('\nFix the items above, then run "0to1 setup" again. It asks only for what is missing.');
+    return 1;
   },
 };

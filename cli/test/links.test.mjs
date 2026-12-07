@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { paths } from '../lib/paths.mjs';
-import { expandGlob, wantedLinks, applyLinks, removeLinks, linksFile } from '../commands/lib/links.mjs';
+import { expandGlob, wantedLinks, applyLinks, removeLinks, linksFile, markedRule, RULE_MARKER } from '../commands/lib/links.mjs';
 import { linkRoles, isInside } from '../commands/lib/enginefile.mjs';
 import { tmp } from './helpers.mjs';
 
@@ -77,7 +77,13 @@ test('applyLinks repoints a stale link of ours and removes links of a module tha
   fs.symlinkSync(oldTarget, path.join(f.claude, 'rules', 'house.md')); // dangling, but inside our app
   const res = applyLinks(f.p, [f.mod], f.app, { root: f.claude });
   assert.equal(res.created.length, 5);
-  assert.equal(fs.readlinkSync(path.join(f.claude, 'rules', 'house.md')), path.join(f.dir, 'rules', 'house.md'));
+  // rules are managed COPIES (a symlink outside ~/.claude makes Claude stop at an import prompt)
+  const rule = path.join(f.claude, 'rules', 'house.md');
+  assert.ok(fs.lstatSync(rule).isFile(), 'our old symlink was replaced by a real file');
+  assert.equal(fs.readFileSync(rule, 'utf8'), markedRule(fs.readFileSync(path.join(f.dir, 'rules', 'house.md'), 'utf8')));
+  assert.ok(fs.readFileSync(rule, 'utf8').includes(RULE_MARKER));
+  // a second run keeps it; a user's own file of the same name is never replaced
+  assert.ok(applyLinks(f.p, [f.mod], f.app, { root: f.claude }).kept.includes(rule));
 
   const off = applyLinks(f.p, [], f.app, { root: f.claude });
   assert.equal(off.removed.length, 5);

@@ -1,6 +1,10 @@
-// Render the playbook into <home>/playbook and connect it to Claude Code:
-//   - one marked block in ~/.claude/CLAUDE.md that imports the rendered harness (`@path` import)
-//   - one symlink per rule in ~/.claude/rules/0to1-<name>.md
+// Render the playbook into <home>/playbook and connect it to Claude Code as REAL FILES inside
+// ~/.claude/rules/: 0to1-playbook.md (the founder harness) and 0to1-<rule>.md (one per rule).
+// Why files, not an @import or symlinks: Claude Code treats a CLAUDE.md import or a rule file that
+// resolves outside ~/.claude as an "external include" and stops every session at a security prompt
+// ("Allow external CLAUDE.md file imports?") — an agent in a background terminal cannot answer it.
+// Each file carries MARKER, so we only ever update or remove our own files. Older installs (an
+// @import block in ~/.claude/CLAUDE.md, symlinked rules) are migrated away automatically.
 // Everything here is idempotent, and uninstall removes only what install added.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -131,60 +135,86 @@ export function removeBlock(ctx) {
   return true;
 }
 
-function linkState(link, target) {
-  let st;
-  try { st = fs.lstatSync(link); } catch { return 'missing'; }
-  if (!st.isSymbolicLink()) return 'foreign';
-  return path.resolve(path.dirname(link), fs.readlinkSync(link)) === target ? 'ok' : 'other-link';
+export const MARKER = '<!-- managed by 0to1 Mission Control: rewritten by `0to1 playbook install`. Edit the source in your 0to1 home (playbook/), not this file. -->';
+
+/** Insert MARKER, keeping a YAML front-matter block (--- … ---) first so Claude still reads it. */
+export function withMarker(text) {
+  if (text.startsWith('---\n')) {
+    const end = text.indexOf('\n---\n', 4);
+    if (end !== -1) return text.slice(0, end + 5) + MARKER + '\n' + text.slice(end + 5);
+  }
+  return MARKER + '\n' + text;
 }
 
-/** [{name, link, target, state: 'ok'|'missing'|'foreign'|'other-link'}] */
-export function ruleLinks(ctx) {
+/** The files we place in ~/.claude/rules: [{name, src, dest}] */
+export function ruleFiles(ctx) {
   const loc = locations(ctx);
-  return ruleNames().map((name) => {
-    const link = path.join(loc.claudeRules, LINK_PREFIX + name);
-    const target = path.join(loc.rulesOut, name);
-    return { name, link, target, state: linkState(link, target) };
-  });
+  return [
+    { name: 'playbook', src: loc.harness, dest: path.join(loc.claudeRules, `${LINK_PREFIX}playbook.md`) },
+    ...ruleNames().map((name) => ({ name, src: path.join(loc.rulesOut, name), dest: path.join(loc.claudeRules, LINK_PREFIX + name) })),
+  ];
 }
 
-/** Link every rendered rule. A file we did not create is never replaced. Returns { linked, skipped }. */
-export function installLinks(ctx) {
-  const res = { linked: [], skipped: [] };
+/** A symlink from an older install that points into our playbook folder. */
+function isLegacyLink(ctx, file) {
+  try {
+    if (!fs.lstatSync(file).isSymbolicLink()) return false;
+    return path.resolve(path.dirname(file), fs.readlinkSync(file)).startsWith(locations(ctx).rulesOut + path.sep);
+  } catch { return false; }
+}
+
+const isOurFile = (file) => {
+  try { const st = fs.lstatSync(file); return st.isFile() && fs.readFileSync(file, 'utf8').includes(MARKER); } catch { return false; }
+};
+
+/** 'ok' | 'missing' | 'stale' (ours, outdated) | 'legacy' (old symlink) | 'foreign' (not ours) | 'no-source' */
+export function fileState(ctx, f) {
+  if (!fs.existsSync(f.src)) return 'no-source';
+  let st;
+  try { st = fs.lstatSync(f.dest); } catch { return 'missing'; }
+  if (st.isSymbolicLink()) return isLegacyLink(ctx, f.dest) ? 'legacy' : 'foreign';
+  if (!isOurFile(f.dest)) return 'foreign';
+  return fs.readFileSync(f.dest, 'utf8') === withMarker(fs.readFileSync(f.src, 'utf8')) ? 'ok' : 'stale';
+}
+
+/** [{name, src, dest, state}] */
+export function ruleStates(ctx) {
+  return ruleFiles(ctx).map((f) => ({ ...f, state: fileState(ctx, f) }));
+}
+
+/** Write every rule file (and migrate an older install). A file that is not ours is never replaced. */
+export function installRules(ctx) {
+  const res = { written: [], unchanged: [], skipped: [], migrated: [] };
   fs.mkdirSync(locations(ctx).claudeRules, { recursive: true });
-  for (const l of ruleLinks(ctx)) {
-    if (l.state === 'ok') { res.linked.push(l.link); continue; }
-    if (l.state === 'foreign' || (l.state === 'other-link' && !isOurs(ctx, l.link))) { res.skipped.push(l.link); continue; }
-    if (l.state === 'other-link') fs.unlinkSync(l.link);
-    fs.symlinkSync(l.target, l.link);
-    res.linked.push(l.link);
+  if (removeBlock(ctx)) res.migrated.push('CLAUDE.md @import block');
+  for (const f of ruleStates(ctx)) {
+    if (f.state === 'ok') { res.unchanged.push(f.dest); continue; }
+    if (f.state === 'foreign' || f.state === 'no-source') { res.skipped.push(f.dest); continue; }
+    if (f.state === 'legacy') { fs.unlinkSync(f.dest); res.migrated.push(f.dest); }
+    write(f.dest, withMarker(fs.readFileSync(f.src, 'utf8')));
+    res.written.push(f.dest);
   }
   return res;
 }
 
-/** A symlink is ours when it points into any 0to1 playbook folder (.../playbook/rules/<name>). */
-function isOurs(ctx, link) {
-  try {
-    const target = path.resolve(path.dirname(link), fs.readlinkSync(link));
-    return target.startsWith(locations(ctx).rulesOut + path.sep);
-  } catch { return false; }
-}
-
-/** Remove only symlinks named 0to1-*.md that point into our playbook folder. Returns removed paths. */
-export function removeLinks(ctx) {
+/** Remove our rule files (marker) and old symlinks named 0to1-*.md. Returns removed paths. */
+export function removeRules(ctx) {
   const { claudeRules } = locations(ctx);
   const removed = [];
   if (!fs.existsSync(claudeRules)) return removed;
   for (const f of fs.readdirSync(claudeRules)) {
     if (!f.startsWith(LINK_PREFIX) || !f.endsWith('.md')) continue;
-    const link = path.join(claudeRules, f);
-    let st;
-    try { st = fs.lstatSync(link); } catch { continue; }
-    if (st.isSymbolicLink() && isOurs(ctx, link)) { fs.unlinkSync(link); removed.push(link); }
+    const file = path.join(claudeRules, f);
+    if (isOurFile(file) || isLegacyLink(ctx, file)) { fs.rmSync(file); removed.push(file); }
   }
   return removed;
 }
 
+/** Connected = every rule file current and no legacy @import block left. */
+export function isConnected(ctx) {
+  return !hasBlock(ctx) && ruleStates(ctx).every((f) => f.state === 'ok');
+}
+
 export function uninstall(ctx) {
-  return { block: removeBlock(ctx), links: removeLinks(ctx) };
+  return { block: removeBlock(ctx), rules: removeRules(ctx) };
 }

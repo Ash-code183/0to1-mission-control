@@ -133,3 +133,8 @@ test('apply arms timers and registers a disposer', async () => {
   disposers[0]();
   assert.ok(logger.lines.some((l) => /armed/.test(l[1])));
 });
+
+test('resume command uses MC_CLAUDE_BIN when set (chat terminals are login shells)', () => {
+  assert.equal(buildResumeCommand({ harness_session_id: SESSION_ID }, { transcripts: [], claudeBin: '/h/.0to1/bin/claude' }), `'/h/.0to1/bin/claude' --session-id ${SESSION_ID}`);
+  assert.equal(buildResumeCommand({ harness_session_id: SESSION_ID }, { transcripts: [], claudeBin: '' }), `claude --session-id ${SESSION_ID}`);
+});
