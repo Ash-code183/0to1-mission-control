@@ -77,7 +77,8 @@ test('shim: an engine task session gets prep + merged session settings; a plain 
   fs.writeFileSync(path.join(home, 'memory', 'settings-task.json'), JSON.stringify({ hooks: { SessionStart: [{ hooks: [{ type: 'command', command: 'node session-start.mjs' }] }] } }));
   const wt = path.join(home, 'wt');
   fs.mkdirSync(wt);
-  const env = { PATH: `${bin}:${realDir}:/usr/bin:/bin`, HOME: home, MC_HOME: home, MC_APP: app, CLAUDE_CONFIG_DIR: cfg };
+  // MC_NODE as `0to1 start` provides it (node need not be on a minimal PATH, e.g. CI runners)
+  const env = { PATH: `${bin}:${realDir}:/usr/bin:/bin`, HOME: home, MC_HOME: home, MC_APP: app, CLAUDE_CONFIG_DIR: cfg, MC_NODE: process.execPath };
   const outTask = execFileSync(path.join(bin, 'claude'), ['-p', 'hi'], { cwd: wt, env: { ...env, OCTOMUX_TASK_ID: 't1' }, encoding: 'utf8' }); // engine-internal
   const settingsArg = outTask.split('\n')[outTask.split('\n').indexOf('--settings') + 1];
   assert.match(fs.readFileSync(settingsArg, 'utf8'), /skipDangerousModePermissionPrompt[\s\S]*session-start\.mjs|session-start\.mjs[\s\S]*skipDangerousModePermissionPrompt/);
