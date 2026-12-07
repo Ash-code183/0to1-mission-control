@@ -1,0 +1,10 @@
+{
+  "name": "mc-plugin-chat-keeper",
+  "version": "1.0.0",
+  "description": "Reopens chats whose terminal session died (for example after a reboot) and resumes the same conversation.",
+  "type": "module",
+  "main": "index.mjs",
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  }
+}

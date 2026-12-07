@@ -1,0 +1,141 @@
+#!/usr/bin/env bash
+# 0to1-router-shim (claude) — Mission Control model router. `0to1 setup` installs it in <home>/bin.
+#
+#   no --model                      → plain Claude, your own account. Nothing changes.
+#   --model private:<name>          → `0to1 private <name>`. Sticky: this folder stays private.
+#   --model <provider>:<alias>      → an Anthropic-compatible provider from <home>/providers.json.
+#   any other --model               → passed to Claude as it is.
+# It also adds the chat-memory settings file and the worker prompt when the engine starts a session.
+
+SELF="${BASH_SOURCE[0]}"
+SELF_DIR="$(cd "$(dirname "$SELF")" && pwd)"
+if [ -z "${MC_HOME:-}" ]; then
+  if [ -f "$SELF_DIR/.mc-app" ]; then MC_HOME="$(dirname "$SELF_DIR")"; else MC_HOME="$HOME/.0to1"; fi
+fi
+if [ -z "${MC_APP:-}" ]; then
+  if [ -f "$SELF_DIR/.mc-app" ]; then MC_APP="$(cat "$SELF_DIR/.mc-app")"
+  else MC_APP="$(cd "$(dirname "$(readlink -f "$SELF" 2>/dev/null || echo "$SELF")")/../../.." 2>/dev/null && pwd)"; fi
+fi
+export MC_HOME MC_APP
+die() { echo "model router: $*" >&2; exit 2; }
+
+# The real claude: the first `claude` on PATH that is not this shim.
+find_real() {
+  if [ -n "${MC_REAL_CLAUDE:-}" ] && [ -x "$MC_REAL_CLAUDE" ]; then printf '%s\n' "$MC_REAL_CLAUDE"; return 0; fi
+  local d c; local IFS=:
+  for d in $PATH; do
+    c="${d:-.}/claude"
+    [ -f "$c" ] && [ -x "$c" ] || continue
+    [ "$c" -ef "$SELF" ] && continue
+    head -c 200 "$c" 2>/dev/null | grep -aq '0to1-router-shim' && continue
+    printf '%s\n' "$c"; return 0
+  done
+  return 1
+}
+REAL="$(find_real)" || die "cannot find the claude program on PATH. Install Claude Code first."
+
+# ---- read --model ----
+MODEL=""; prev=""
+for a in "$@"; do
+  [ "$prev" = "--model" ] && MODEL="$a"
+  case "$a" in --model=*) MODEL="${a#--model=}" ;; esac
+  prev="$a"
+done
+
+# ---- private models. Sticky per folder: once a folder ran a private model, every later launch
+# there (resume, reopen, restart without --model) stays private. It never falls back to Claude.
+PRIVD="$MC_HOME/private/sticky.d"
+PKEY="$(printf '%s' "$PWD" | sed 's/[^A-Za-z0-9]/-/g')"
+PRIV=""
+[ -f "$PRIVD/$PKEY" ] && PRIV="$(head -n 1 "$PRIVD/$PKEY" | tr -cd 'A-Za-z0-9._-')"
+case "$MODEL" in private:*) PRIV="$(printf '%s' "${MODEL#private:}" | tr -cd 'A-Za-z0-9._-')"; [ -n "$PRIV" ] || die "empty private model name" ;; esac
+if [ -n "$PRIV" ]; then
+  case "$PRIV" in up|down|status|egress|models|unpin|help|-*) die "'$PRIV' is not a private model name" ;; esac
+  CLI="$MC_APP/cli/bin/0to1.mjs"
+  [ -f "$CLI" ] || die "this folder is private, but $CLI is missing. Not starting a non-private session."
+  mkdir -p "$PRIVD" && chmod 700 "$MC_HOME/private" "$PRIVD" 2>/dev/null
+  printf '%s\n' "$PRIV" > "$PRIVD/$PKEY" || die "cannot record the private pin for this folder"
+  # Drop the engine's Claude wiring (plugin, MCP config, settings hooks, model). Keep session + prompt.
+  pargs=(); skip=0
+  for a in "$@"; do
+    if [ "$skip" = 1 ]; then skip=0; continue; fi
+    case "$a" in
+      --model|--plugin-dir|--mcp-config|--settings) skip=1 ;;
+      --model=*|--plugin-dir=*|--mcp-config=*|--settings=*) ;;
+      *) pargs+=("$a") ;;
+    esac
+  done
+  # A new "--session-id X" for a conversation that already exists in the private store → resume it.
+  for i in "${!pargs[@]}"; do
+    if [ "${pargs[$i]}" = "--session-id" ] && [ -f "$MC_HOME/private/claude/projects/$PKEY/${pargs[$((i+1))]:-}.jsonl" ]; then pargs[$i]="--resume"; fi
+  done
+  export MC_REAL_CLAUDE="$REAL"
+  if [ -x "$CLI" ]; then exec "$CLI" private "$PRIV" "${pargs[@]}"; fi
+  exec node "$CLI" private "$PRIV" "${pargs[@]}"
+fi
+
+# ---- provider models: --model <provider>:<alias> ----
+ROUTED=""
+if [[ "$MODEL" =~ ^([a-z][a-z0-9-]*):(.+)$ ]] && [ -f "$MC_HOME/providers.json" ]; then
+  PROV="${BASH_REMATCH[1]}"; ALIAS="${BASH_REMATCH[2]}"
+  OUT="$(node "$MC_APP/modules/router/lib/shim-helper.mjs" resolve "$PROV" "$ALIAS")"; rc=$?
+  if [ "$rc" = 0 ]; then
+    # Never send the Claude account credential to a third party.
+    unset CLAUDE_CODE_OAUTH_TOKEN ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN
+    while IFS= read -r line; do
+      case "$line" in
+        MODEL=*) ROUTED="${line#MODEL=}" ;;
+        [A-Z]*=*) export "$line" ;;
+      esac
+    done <<< "$OUT"
+    unset OUT line
+    [ -n "$ROUTED" ] || die "provider '$PROV' returned no model"
+    out=(); prev=""
+    for a in "$@"; do
+      if [ "$prev" = "--model" ]; then out+=("$ROUTED")
+      elif [[ "$a" == --model=* ]]; then out+=("--model=$ROUTED")
+      else out+=("$a"); fi
+      prev="$a"
+    done
+    set -- "${out[@]}"
+    # Launch log: time, model, folder. No prompt text.
+    mkdir -p "$MC_HOME/logs" && printf '%s\tmodel=%s:%s\tcwd=%s\n' "$(date -u +%FT%TZ)" "$PROV" "$ALIAS" "$PWD" >> "$MC_HOME/logs/model-usage.log"
+  elif [ "$rc" != 3 ]; then
+    exit 2   # the helper printed the reason. rc 3 = not one of our providers: pass through.
+  fi
+fi
+
+# ---- engine sessions: memory settings + worker prompt ----
+TASK_ID="${OCTOMUX_TASK_ID:-}"   # engine-internal: set for task agents
+SFILE=""
+if [ -n "$TASK_ID" ] && [ -f "$MC_HOME/memory/settings-task.json" ]; then SFILE="$MC_HOME/memory/settings-task.json"
+else case "$PWD/" in "$MC_HOME/engine/chats/"*) [ -f "$MC_HOME/memory/settings-chat.json" ] && SFILE="$MC_HOME/memory/settings-chat.json" ;; esac
+fi
+if [ -n "$SFILE" ]; then
+  out=(); prev=""; had=0
+  for a in "$@"; do
+    theirs=""
+    if [ "$prev" = "--settings" ]; then theirs="$a"; elif [[ "$a" == --settings=* ]]; then theirs="${a#--settings=}"; fi
+    if [ -n "$theirs" ] && [ "$had" = 0 ]; then
+      had=1
+      # Both files apply: merge them (the caller's values win; hooks from both run).
+      if merged="$(node "$MC_APP/modules/router/lib/shim-helper.mjs" merge-settings "$SFILE" "$theirs" 2>/dev/null)" && [ -n "$merged" ]; then
+        if [ "$prev" = "--settings" ]; then out+=("$merged"); else out+=("--settings=$merged"); fi
+      else out+=("$a"); fi   # merge failed: keep the caller's settings untouched
+    else out+=("$a"); fi
+    prev="$a"
+  done
+  if [ "$had" = 1 ]; then set -- "${out[@]}"; else set -- --settings "$SFILE" "$@"; fi
+fi
+WORKER="$MC_APP/modules/roles/worker.md"
+if [ -n "$TASK_ID" ] && [ -f "$WORKER" ]; then
+  out=(); prev=""; had=0
+  for a in "$@"; do
+    if [ "$prev" = "--append-system-prompt" ] && [ "$had" = 0 ]; then had=1; out+=("$(cat "$WORKER")"$'\n\n'"$a")
+    else out+=("$a"); fi
+    prev="$a"
+  done
+  if [ "$had" = 1 ]; then set -- "${out[@]}"; else set -- --append-system-prompt "$(cat "$WORKER")" "$@"; fi
+fi
+
+exec "$REAL" "$@"

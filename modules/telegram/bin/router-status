@@ -1,0 +1,3 @@
+#!/bin/sh
+# Called by the Telegram /limits command as `router-status status`. Prints the models this install can use.
+exec node "${MC_APP:?MC_APP is not set}/cli/bin/0to1.mjs" models

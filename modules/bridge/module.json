@@ -1,0 +1,27 @@
+{
+  "id": "bridge",
+  "title": "Laptop bridge",
+  "description": "Connect a server to your laptop: handoff files land on your desktop, and agents can use a browser you can watch.",
+  "default": false,
+  "required": false,
+  "order": 70,
+  "requires": {
+    "bins": [
+      {"name": "ssh", "help": "Install the OpenSSH client (apt install openssh-client; part of macOS)"},
+      {"name": "rsync", "help": "brew install rsync / apt install rsync"},
+      {"name": "tar", "help": "tar is part of macOS and every Linux distribution"}
+    ],
+    "secrets": [],
+    "modules": ["core", "handoffs"]
+  },
+  "config": [
+    {"key": "laptop.host", "label": "Laptop host name or address", "required": false, "help": "The name this machine uses to reach your laptop, for example its Tailscale name. Set it with: 0to1 bridge pair"},
+    {"key": "laptop.user", "label": "User name on the laptop", "required": false, "help": "Empty = the same user name as on this machine."},
+    {"key": "laptop.handoffDir", "label": "Folder on the laptop for handoff files", "required": false, "help": "Default ~/Desktop/0to1. No spaces."}
+  ],
+  "commands": ["cli.mjs"],
+  "claude": {"rules": ["claude/rules/*.md"]},
+  "services": [{"name": "sync", "exec": ["node", "sync-loop.mjs"], "cwd": ".", "envScopes": []}],
+  "setup": "setup.mjs",
+  "doctor": "doctor.mjs"
+}

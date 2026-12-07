@@ -1,0 +1,235 @@
+// The local model proxy for private mode (LiteLLM). It turns Claude Code's Anthropic-style calls into
+// OpenAI-style calls for the private provider, and walks the key chain: daily keys first, paid key last.
+// It runs as a docker container (`mc-private-proxy`) or, without docker, through `uvx`.
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { ensureDir, writeAtomic } from '../../../cli/lib/fsutil.mjs';
+import { activeProvider } from './models.mjs';
+import { keyChain, usageFile } from './pools.mjs';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+export const CONTAINER = 'mc-private-proxy';
+// The setup this was ported from runs the floating `main-stable` image. Override: config private.proxyImage.
+export const DEFAULT_IMAGE = 'ghcr.io/berriai/litellm:main-stable';
+// Pinned release for the uvx runner (current stable on PyPI when this was written). Override: private.litellmVersion.
+export const LITELLM_VERSION = '1.112.2';
+export const DEFAULT_PORT = 4111;
+export const MASTER_KEY = 'PRIVATE_PROXY_KEY'; // secret name (models scope): the proxy's own access key
+export const CALLBACK = 'mc_usage_callback';
+
+export const proxyDir = (ctx) => path.join(ctx.paths.private, 'proxy');
+export const configFile = (ctx) => path.join(proxyDir(ctx), 'config.yaml');
+export const proxyPort = (ctx) => Number(ctx.get('private.port')) || DEFAULT_PORT;
+export const proxyUrl = (ctx) => `http://127.0.0.1:${proxyPort(ctx)}`;
+const pidFile = (ctx) => path.join(ctx.paths.run, 'private-proxy.pid');
+
+const perToken = (perMillion) => Number(((perMillion || 0) / 1e6).toFixed(15));
+
+/**
+ * Build the proxy config (pure). chain = [{slot, env, kind}] in spend order.
+ * The first key serves the public model name; each later key is its own deployment
+ * `<model>__<slot>` (`<model>__paid` for the paid key) and the router falls through them in order.
+ */
+export function genConfig({ prov, chain }) {
+  if (!chain.length) throw new Error(`no key for ${prov.label}. Add one: 0to1 keys add`);
+  if (!prov.api) throw new Error('private.endpoint is not set. Run: 0to1 config set private.endpoint <url>');
+  const model_list = [];
+  const fallbacks = [];
+  const deployment = (pub, name, link) => {
+    const spec = prov.models[pub];
+    const litellm_params = {
+      // REQUIRED. `openai/chat_completions/` makes the proxy's Anthropic-messages bridge use Chat
+      // Completions. Without it the bridge calls {api_base}/responses and drops `tools` and
+      // `extra_body`: tool calls, MCP, subagents and the thinking switch all break.
+      model: spec.upstream.replace(/^openai\/(?!chat_completions\/)/, 'openai/chat_completions/'),
+      api_base: prov.api,
+      api_key: `os.environ/${link.env}`, // a name, never a value
+      input_cost_per_token: perToken(spec.cin),
+      output_cost_per_token: perToken(spec.cout),
+      cache_read_input_token_cost: perToken(spec.ccin),
+      // REQUIRED. Declares native function calling, so drop_params keeps `tools` instead of removing them.
+      model_info: { public: pub, slot: link.kind === 'paid' ? 'PAID' : link.slot, provider: prov.id, supports_function_calling: true, supports_tool_choice: true },
+    };
+    if (prov.id === 'venice') {
+      // Sent in extra_body so drop_params cannot remove it. Extended retention keeps the prompt cache warm.
+      const extra = { prompt_cache_retention: 'extended' };
+      if (spec.think === false) extra.venice_parameters = { disable_thinking: true };
+      litellm_params.extra_body = extra;
+    } else if (spec.extra_body) litellm_params.extra_body = spec.extra_body;
+    if (spec.maxtok) litellm_params.max_tokens = spec.maxtok;
+    return { model_name: name, litellm_params };
+  };
+  for (const pub of Object.keys(prov.models)) {
+    model_list.push(deployment(pub, pub, chain[0]));
+    const names = chain.slice(1).map((link) => {
+      const name = `${pub}__${link.kind === 'paid' ? 'paid' : link.slot}`;
+      model_list.push(deployment(pub, name, link));
+      return name;
+    });
+    if (names.length) fallbacks.push({ [pub]: names });
+  }
+  const cfg = {
+    model_list,
+    litellm_settings: { drop_params: true, telemetry: false, callbacks: [`${CALLBACK}.mc_usage`] },
+    general_settings: { master_key: 'os.environ/LITELLM_MASTER_KEY' },
+  };
+  if (fallbacks.length) cfg.router_settings = { fallbacks };
+  return cfg;
+}
+
+/**
+ * Serialize for the proxy. The body is JSON, which is also valid YAML. Small numbers are written as
+ * plain decimals (0.000000165), because YAML readers take "1.65e-7"-style numbers without a dot as text.
+ */
+export function stringifyConfig(cfg) {
+  const MARK = '@@num@@';
+  const json = JSON.stringify(cfg, (k, v) => (typeof v === 'number' && !Number.isInteger(v) ? `${MARK}${v.toFixed(15).replace(/0+$/, '')}` : v), 2);
+  return '# GENERATED by Mission Control (0to1 private up / 0to1 keys …). Do not edit by hand.\n'
+    + '# Keys are spent in pool order: daily keys first, the paid key last.\n'
+    + json.replace(new RegExp(`"${MARK}([0-9.]+)"`, 'g'), '$1') + '\n';
+}
+
+/** Write config + usage callback into <home>/private/proxy. Returns {file, chain, prov}. */
+export function writeConfig(ctx, { now = new Date() } = {}) {
+  const prov = activeProvider(ctx);
+  const chain = keyChain(ctx, { now });
+  const cfg = genConfig({ prov, chain });
+  const dir = ensureDir(proxyDir(ctx), 0o700);
+  fs.chmodSync(ctx.paths.private, 0o700);
+  writeAtomic(configFile(ctx), stringifyConfig(cfg), 0o644);
+  writeAtomic(path.join(dir, `${CALLBACK}.py`), fs.readFileSync(path.join(HERE, `${CALLBACK}.py`)), 0o644);
+  return { file: configFile(ctx), chain, prov };
+}
+
+export function masterKey(ctx) {
+  let key = ctx.secrets.get(MASTER_KEY);
+  if (!key) {
+    key = `sk-mc-${crypto.randomBytes(24).toString('hex')}`;
+    ctx.secrets.set('models', MASTER_KEY, key);
+  }
+  return key;
+}
+
+/** Env for the proxy process. Holds key values: pass it to the child only. */
+export function proxyEnv(ctx, chain, { usageLog, pythonPath }) {
+  const prov = activeProvider(ctx);
+  const env = {
+    LITELLM_MASTER_KEY: masterKey(ctx),
+    LITELLM_TELEMETRY: 'False',
+    MC_USAGE_LOG: usageLog,
+    MC_PRIMARY_SLOT: chain[0]?.kind === 'paid' ? 'PAID' : chain[0]?.slot ?? 'PAID',
+    PYTHONPATH: pythonPath,
+  };
+  for (const link of chain) env[link.env] = ctx.secrets.get(link.env) || (prov.id === 'venice' ? '' : 'none');
+  return env;
+}
+
+/** docker argv. Key values are NOT in it: `-e NAME` makes docker read the value from our env. */
+export function dockerRunArgs(ctx, envNames) {
+  const image = ctx.get('private.proxyImage') || DEFAULT_IMAGE;
+  const args = ['run', '-d', '--name', CONTAINER, '--restart', 'unless-stopped', '-p', `127.0.0.1:${proxyPort(ctx)}:4000`];
+  for (const name of envNames) args.push('-e', name);
+  args.push(
+    '-v', `${configFile(ctx)}:/app/config.yaml:ro`,
+    '-v', `${path.join(proxyDir(ctx), `${CALLBACK}.py`)}:/app/${CALLBACK}.py:ro`,
+    '-v', `${usageFile(ctx)}:/usage/usage.jsonl`,
+    image, '--config', '/app/config.yaml',
+  );
+  return args;
+}
+
+export function uvxArgs(ctx) {
+  const version = ctx.get('private.litellmVersion') || LITELLM_VERSION;
+  return ['--from', `litellm[proxy]==${version}`, 'litellm', '--config', configFile(ctx), '--host', '127.0.0.1', '--port', String(proxyPort(ctx))];
+}
+
+/** 'docker' | 'uvx' | null. Config private.runner forces one. */
+export function pickRunner(ctx) {
+  const want = ctx.get('private.runner');
+  if (want === 'docker' || want === 'uvx') return ctx.which(want) ? want : null;
+  if (ctx.which('docker') && ctx.sh('docker', ['info'], { timeout: 8000 }).code === 0) return 'docker';
+  if (ctx.which('uvx')) return 'uvx';
+  return null;
+}
+
+export async function isHealthy(ctx, { fetch: fetchFn = globalThis.fetch, timeoutMs = 3000 } = {}) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), timeoutMs);
+  try {
+    return (await fetchFn(`${proxyUrl(ctx)}/health/liveliness`, { signal: ctl.signal })).ok;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function readPid(ctx) {
+  try {
+    const pid = Number(fs.readFileSync(pidFile(ctx), 'utf8').trim());
+    process.kill(pid, 0);
+    return pid;
+  } catch {
+    return null;
+  }
+}
+
+export function down(ctx) {
+  let stopped = false;
+  if (ctx.which('docker')) {
+    const ps = ctx.sh('docker', ['ps', '-aq', '--filter', `name=^${CONTAINER}$`], { timeout: 8000 });
+    if (ps.code === 0 && ps.stdout.trim()) stopped = ctx.sh('docker', ['rm', '-f', CONTAINER]).code === 0;
+  }
+  const pid = readPid(ctx);
+  if (pid) {
+    try { process.kill(-pid, 'SIGTERM'); } catch { try { process.kill(pid, 'SIGTERM'); } catch { /* gone */ } }
+    stopped = true;
+  }
+  fs.rmSync(pidFile(ctx), { force: true });
+  return stopped;
+}
+
+/** Write the config and (re)start the proxy. → {runner, healthy, waitedSec} */
+export async function up(ctx, { waitSec, onTick = () => {} } = {}) {
+  const runner = pickRunner(ctx);
+  if (!runner) throw new Error('private mode needs docker (running) or uv. Install one of them, then run: 0to1 private up');
+  const { chain } = writeConfig(ctx);
+  down(ctx);
+  ensureDir(ctx.paths.logs);
+  fs.closeSync(fs.openSync(usageFile(ctx), 'a', 0o600)); // must exist before docker mounts it
+  if (runner === 'docker') {
+    const env = proxyEnv(ctx, chain, { usageLog: '/usage/usage.jsonl', pythonPath: '/app' });
+    const r = ctx.sh('docker', dockerRunArgs(ctx, Object.keys(env)), { env: { ...process.env, ...env } });
+    if (r.code !== 0) throw new Error(`docker run failed: ${r.stderr.trim().slice(0, 300)}`);
+  } else {
+    const env = proxyEnv(ctx, chain, { usageLog: usageFile(ctx), pythonPath: proxyDir(ctx) });
+    const log = fs.openSync(path.join(ctx.paths.logs, 'private-proxy.log'), 'a', 0o600);
+    const child = spawn('uvx', uvxArgs(ctx), { cwd: proxyDir(ctx), env: { ...process.env, ...env }, detached: true, stdio: ['ignore', log, log] });
+    child.unref();
+    fs.closeSync(log);
+    ensureDir(ctx.paths.run);
+    writeAtomic(pidFile(ctx), `${child.pid}\n`, 0o600);
+  }
+  const limit = waitSec ?? (runner === 'docker' ? 60 : 240); // the first uvx run downloads the proxy
+  for (let i = 1; i <= limit; i++) {
+    if (await isHealthy(ctx, { timeoutMs: 2000 })) return { runner, healthy: true, waitedSec: i };
+    onTick(i);
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+  return { runner, healthy: false, waitedSec: limit };
+}
+
+export async function status(ctx) {
+  const prov = activeProvider(ctx);
+  let runner = null;
+  if (readPid(ctx)) runner = 'uvx';
+  else if (ctx.which('docker') && ctx.sh('docker', ['ps', '-q', '--filter', `name=^${CONTAINER}$`], { timeout: 8000 }).stdout.trim()) runner = 'docker';
+  return {
+    provider: prov.id, url: proxyUrl(ctx), runner, healthy: await isHealthy(ctx),
+    models: Object.keys(prov.models), defaultModel: prov.defaultModel,
+    chain: keyChain(ctx).map((l) => (l.kind === 'paid' ? `${l.env} (paid)` : l.slot)),
+  };
+}

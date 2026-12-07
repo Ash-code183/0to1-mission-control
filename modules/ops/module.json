@@ -1,0 +1,27 @@
+{
+  "id": "ops",
+  "title": "Ops",
+  "description": "Checks every few minutes that the dashboard, the services, the disk, the keys and the backups are healthy. Tells you once when something breaks and once when it is fixed.",
+  "default": true,
+  "required": false,
+  "order": 40,
+  "requires": {
+    "secrets": [
+      {"name": "TELEGRAM_BOT_TOKEN", "scope": "tools", "required": false,
+       "help": "Optional. With a bot token and your Telegram user ID, alerts come to Telegram. Open @BotFather, send /newbot, and copy the token.",
+       "url": "https://t.me/BotFather"}
+    ],
+    "modules": ["core", "handoffs"]
+  },
+  "config": [
+    {"key": "ops.healthIntervalSec", "label": "Seconds between health checks", "required": false, "help": "Default 300. Minimum 30."},
+    {"key": "ops.diskAlertPct", "label": "Alert when the disk is this full (percent)", "required": false, "help": "Default 85. At 95 the alert is critical."},
+    {"key": "ops.keyExpiryAlertHours", "label": "Alert when a private-mode daily key expires within this many hours", "required": false, "help": "Default 3."},
+    {"key": "ops.keyLowBalancePct", "label": "Alert when a private-mode key has less than this left (percent)", "required": false, "help": "Default 20."},
+    {"key": "ops.backupMaxAgeDays", "label": "Alert when the newest backup is older than this many days", "required": false, "help": "Default 2."},
+    {"key": "ops.countersStaleHours", "label": "Alert when a counters file has no update for this many hours", "required": false, "help": "Default 24."}
+  ],
+  "commands": ["cli.mjs"],
+  "services": [{"name": "watch", "exec": ["node", "watch.mjs"], "cwd": ".", "envScopes": ["tools"]}],
+  "doctor": "doctor.mjs"
+}

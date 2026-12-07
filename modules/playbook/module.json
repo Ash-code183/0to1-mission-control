@@ -1,0 +1,12 @@
+{
+  "id": "playbook",
+  "title": "Founder playbook",
+  "description": "Working rules for every agent: verify before you say done, stay in scope, write plain English. Filled in with your settings.",
+  "default": true,
+  "required": false,
+  "order": 5,
+  "requires": {"modules": ["core"]},
+  "commands": ["cli.mjs"],
+  "setup": "setup.mjs",
+  "doctor": "doctor.mjs"
+}

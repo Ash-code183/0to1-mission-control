@@ -1,0 +1,25 @@
+From 72b95b27d8850efe46c0c28da342d1c2702e96c2 Mon Sep 17 00:00:00 2001
+From: 0to1 Mission Control <engine@0to1.space>
+Date: Mon, 7 Dec 2026 09:14:54 +0000
+Subject: [PATCH 7/9] chore(release): 1.6.2-mc.1
+
+Own version string, so the runtime unpacks into runtime/1.6.2-mc.1.
+---
+ package.json | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/package.json b/package.json
+index b227d59..d36e9f8 100644
+--- a/package.json
++++ b/package.json
+@@ -1,6 +1,6 @@
+ {
+   "name": "octomux",
+-  "version": "1.6.2",
++  "version": "1.6.2-mc.1",
+   "type": "module",
+   "license": "MIT",
+   "repository": {
+-- 
+2.50.1
+

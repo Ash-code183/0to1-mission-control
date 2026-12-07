@@ -1,0 +1,2922 @@
+From 499b3425f73f41163a676ee35f112e73cf228914 Mon Sep 17 00:00:00 2001
+From: 0to1 Mission Control <engine@0to1.space>
+Date: Mon, 7 Dec 2026 09:14:54 +0000
+Subject: [PATCH 6/9] feat(brand): white-label user-facing text as Mission
+ Control
+
+Product name in CLI help, banner, login page, dashboard strings, role
+prompts and bundled skills. Command examples use the product CLI
+(0to1 <subcommand>, flags unchanged). The bundled Claude plugin is
+named mc, so skills show as mc:<skill>. The orchestrator command gate
+accepts the product CLI name. Internal identifiers, env vars, package
+names, tmux names, data paths and API routes are unchanged.
+
+Regenerate with engine/tools/white-label.py when rebasing.
+---
+ bin/main.js                                   |  8 ++--
+ bin/octomux-hook-bridge.js                    |  2 +-
+ cli/review/create.ts                          |  2 +-
+ cli/review/index.ts                           |  2 +-
+ cli/src/client.ts                             |  2 +-
+ cli/src/commands/doctor.test.ts               |  2 +-
+ cli/src/commands/doctor.ts                    | 10 ++---
+ cli/src/commands/emit.ts                      |  4 +-
+ cli/src/commands/hooks-install.ts             |  2 +-
+ cli/src/commands/init.ts                      |  7 +--
+ cli/src/commands/judge-emit.ts                |  4 +-
+ cli/src/commands/learn-forget.ts              |  2 +-
+ cli/src/commands/learn.ts                     |  2 +-
+ cli/src/commands/learnings-digest.ts          |  4 +-
+ cli/src/commands/plugins.test.ts              |  2 +-
+ cli/src/commands/plugins.ts                   |  2 +-
+ cli/src/commands/pr-extract-emit.ts           |  4 +-
+ cli/src/commands/recall.ts                    |  2 +-
+ cli/src/commands/secrets.ts                   |  2 +-
+ cli/src/commands/unlearn.ts                   |  2 +-
+ cli/src/index.ts                              |  4 +-
+ kinds/doc-drift.json                          |  2 +-
+ kinds/prod-log-triage.json                    |  2 +-
+ .../capabilities/src/capabilities/learning.ts |  8 ++--
+ packages/capabilities/src/capabilities/run.ts |  2 +-
+ .../capabilities/src/capabilities/task.ts     | 12 ++---
+ packages/capabilities/src/cli.ts              |  2 +-
+ packages/capabilities/src/schemas.ts          | 10 ++---
+ plugin/.claude-plugin/plugin.json             |  6 +--
+ plugin/agents/orchestrator.md                 | 38 ++++++++--------
+ plugin/agents/reviewer.md                     | 20 ++++-----
+ plugin/skills/add-agent/SKILL.md              | 16 +++----
+ plugin/skills/add-plugin/SKILL.md             | 44 +++++++++----------
+ plugin/skills/configure-harness/SKILL.md      | 16 +++----
+ plugin/skills/create-plugin/SKILL.md          | 34 +++++++-------
+ plugin/skills/create-pr/SKILL.md              | 14 +++---
+ plugin/skills/create-task/SKILL.md            | 32 +++++++-------
+ plugin/skills/implement/SKILL.md              |  2 +-
+ plugin/skills/learn/SKILL.md                  | 10 ++---
+ plugin/skills/learnings-digest/SKILL.md       |  8 ++--
+ plugin/skills/plan-week/SKILL.md              |  2 +-
+ plugin/skills/plan/SKILL.md                   |  2 +-
+ plugin/skills/recall/SKILL.md                 |  6 +--
+ plugin/skills/review-deep/SKILL.md            | 22 +++++-----
+ plugin/skills/review-learnings/SKILL.md       |  8 ++--
+ plugin/skills/review-orchestrator/SKILL.md    | 24 +++++-----
+ plugin/skills/review-walkthrough/SKILL.md     | 16 +++----
+ plugin/skills/send-agent-message/SKILL.md     | 24 +++++-----
+ plugin/skills/ship-pr/SKILL.md                |  8 ++--
+ plugin/skills/update-task-status/SKILL.md     | 38 ++++++++--------
+ server/agents.test.ts                         |  2 +-
+ server/api.review-trigger.test.ts             |  2 +-
+ server/gateway/slack-app-manifest.yaml        |  8 ++--
+ server/index.ts                               |  4 +-
+ server/integrations/jira/index.ts             |  2 +-
+ server/integrations/linear/index.ts           |  4 +-
+ server/octomux-plugin.test.ts                 |  2 +-
+ server/octomux-plugin.ts                      |  8 ++--
+ server/orchestrator/command-registry.ts       |  4 +-
+ server/orchestrator/conductor-flags.ts        |  6 +--
+ server/orchestrator/exec.ts                   |  4 +-
+ server/orchestrator/gate.ts                   |  3 +-
+ server/orchestrator/mcp/server.ts             | 12 ++---
+ server/plugins/loader.ts                      |  2 +-
+ server/poller.test.ts                         |  4 +-
+ server/poller/review-stall.ts                 |  2 +-
+ server/poller/reviewer-requests.ts            |  2 +-
+ server/poller/status.ts                       |  4 +-
+ server/remote-auth.ts                         |  4 +-
+ server/review-tasks.test.ts                   |  8 ++--
+ server/review-tasks.ts                        | 12 ++---
+ server/routes/schedules.ts                    |  2 +-
+ server/services/loop-group-service.test.ts    |  4 +-
+ server/services/loop-group-service.ts         |  2 +-
+ server/single-instance.ts                     |  2 +-
+ server/startup.ts                             |  2 +-
+ server/task-engine/loop/engine.test.ts        |  6 +--
+ server/task-engine/loop/engine.ts             |  2 +-
+ server/task-engine/loop/learn-prompt.test.ts  |  2 +-
+ server/task-engine/loop/learn-prompt.ts       |  8 ++--
+ .../doc-drift/doc-drift-tasks.test.ts         |  2 +-
+ .../pr-extract/pr-extract-tasks.test.ts       |  2 +-
+ .../workflows/pr-extract/pr-extract-tasks.ts  |  2 +-
+ server/workflows/pr-extract/run.test.ts       |  2 +-
+ .../prod-log-triage-tasks.test.ts             |  2 +-
+ src/components/BulkCreateDialog.tsx           |  2 +-
+ .../schedules/SchemaConfigForm.test.tsx       |  2 +-
+ src/components/schedules/SchemaConfigForm.tsx |  2 +-
+ src/pages/IntegrationsPage.tsx                |  2 +-
+ src/pages/SettingsPage.tsx                    |  2 +-
+ workflows/review-deep.js                      |  4 +-
+ 91 files changed, 325 insertions(+), 327 deletions(-)
+
+diff --git a/bin/main.js b/bin/main.js
+index 1392287..e707604 100755
+--- a/bin/main.js
++++ b/bin/main.js
+@@ -91,7 +91,7 @@ async function runStart(startArgs) {
+   }
+ 
+   // Welcome banner
+-  console.log(`\n\uD83D\uDC19 octomux v${version}\n`);
++  console.log(`\nMission Control engine v${version} \u2014 0to1.space\n`);
+ 
+   // Install bundled skills and configs. Skills are version-gated: a stamp
+   // matching this version means nothing to install or update.
+@@ -102,7 +102,7 @@ async function runStart(startArgs) {
+       version,
+     })
+   ) {
+-    console.log('Installed octomux skills for Claude Code');
++    console.log('Installed Mission Control skills for Claude Code');
+   }
+   installWorkflows();
+   installLazygitConfig();
+@@ -117,7 +117,7 @@ async function runStart(startArgs) {
+       console.log(`Linked ${link} -> ${process.execPath}`);
+       const onPathDirs = (process.env.PATH || '').split(path.delimiter);
+       if (!onPathDirs.includes(path.dirname(link))) {
+-        console.log(`Note: add ${path.dirname(link)} to PATH so agents can run the octomux CLI.`);
++        console.log(`Note: add ${path.dirname(link)} to PATH so agents can run the engine CLI.`);
+       }
+     }
+   }
+@@ -225,6 +225,6 @@ function installWorkflows() {
+     installed = true;
+   }
+   if (installed) {
+-    console.log('Installed octomux review workflows for Claude Code');
++    console.log('Installed Mission Control review workflows for Claude Code');
+   }
+ }
+diff --git a/bin/octomux-hook-bridge.js b/bin/octomux-hook-bridge.js
+index 25baf59..8573907 100644
+--- a/bin/octomux-hook-bridge.js
++++ b/bin/octomux-hook-bridge.js
+@@ -137,7 +137,7 @@ async function main() {
+       if (rule.re.test(command)) {
+         writeStdout({
+           permission: 'deny',
+-          user_message: 'Blocked by octomux denylist: ' + rule.label,
++          user_message: 'Blocked by Mission Control denylist: ' + rule.label,
+         });
+         process.exit(0);
+       }
+diff --git a/cli/review/create.ts b/cli/review/create.ts
+index 92f9f42..0d3043e 100644
+--- a/cli/review/create.ts
++++ b/cli/review/create.ts
+@@ -30,7 +30,7 @@ export async function runCreate(argv: string[]): Promise<void> {
+     });
+   } catch (err) {
+     const msg = (err as Error).message ?? String(err);
+-    process.stderr.write(`connection failed: ${msg}\nis the octomux server running? (${base})\n`);
++    process.stderr.write(`connection failed: ${msg}\nis the Mission Control server running? (${base})\n`);
+     process.exit(1);
+   }
+ 
+diff --git a/cli/review/index.ts b/cli/review/index.ts
+index 8191c46..6c9bc88 100644
+--- a/cli/review/index.ts
++++ b/cli/review/index.ts
+@@ -7,7 +7,7 @@ import { runLearning } from './learning.js';
+ import { runPlaybook } from './playbook.js';
+ import { runCreate } from './create.js';
+ 
+-const USAGE = `octomux review <subcommand> [options]
++const USAGE = `0to1 review <subcommand> [options]
+ 
+ Subcommands:
+   create         Create an auto_review task for a GitHub PR URL.
+diff --git a/cli/src/client.ts b/cli/src/client.ts
+index 878970f..9dd4cea 100644
+--- a/cli/src/client.ts
++++ b/cli/src/client.ts
+@@ -188,7 +188,7 @@ function cliFetchError(err: unknown, { baseUrl }: { baseUrl: string }): never {
+     ((err as NodeJS.ErrnoException).cause as NodeJS.ErrnoException).code === 'ECONNREFUSED'
+   ) {
+     throw new Error(
+-      `Cannot connect to octomux server at ${baseUrl.replace('/api', '')}\nStart it with: octomux start`,
++      `Cannot connect to Mission Control server at ${baseUrl.replace('/api', '')}\nStart it with: 0to1 start`,
+     );
+   }
+   throw err;
+diff --git a/cli/src/commands/doctor.test.ts b/cli/src/commands/doctor.test.ts
+index 24190c6..ca52297 100644
+--- a/cli/src/commands/doctor.test.ts
++++ b/cli/src/commands/doctor.test.ts
+@@ -185,7 +185,7 @@ describe('octomux doctor', () => {
+ 
+     const output = logSpy.mock.calls.map((c) => String(c[0])).join('\n');
+     expect(output).toContain('withheld (not acknowledged): policy.intercept');
+-    expect(output).toContain('octomux plugins approve widening-plugin');
++    expect(output).toContain('0to1 plugins approve widening-plugin');
+   });
+ 
+   it('omits the grants line entirely for an older report with no grants field, rather than printing "none"', async () => {
+diff --git a/cli/src/commands/doctor.ts b/cli/src/commands/doctor.ts
+index e5a5321..a1a8f0c 100644
+--- a/cli/src/commands/doctor.ts
++++ b/cli/src/commands/doctor.ts
+@@ -97,7 +97,7 @@ export function registerDoctor(program: Command): void {
+           outputJson({ reportPath, report: null });
+           return;
+         }
+-        console.log(`No plugin load report at ${reportPath} yet — start octomux at least once.`);
++        console.log(`No plugin load report at ${reportPath} yet — start Mission Control at least once.`);
+         return;
+       }
+ 
+@@ -107,12 +107,12 @@ export function registerDoctor(program: Command): void {
+           outputJson({ reportPath, report: null, corrupt: true, error });
+           return;
+         }
+-        heading('octomux doctor');
++        heading('0to1 doctor');
+         console.log(chalk.bold.red('✗ Report file exists but is not valid JSON'));
+         console.log(label('Report file', reportPath));
+         console.log(label('Parse error', error));
+         console.log(
+-          chalk.dim('This usually means a boot died mid-write. Restart octomux to regenerate it.'),
++          chalk.dim('This usually means a boot died mid-write. Restart Mission Control to regenerate it.'),
+         );
+         return;
+       }
+@@ -124,7 +124,7 @@ export function registerDoctor(program: Command): void {
+         return;
+       }
+ 
+-      heading('octomux doctor');
++      heading('0to1 doctor');
+ 
+       // A manifest parse failure means Loaded/Failed below are both empty
+       // for the wrong reason — nothing ran, not "nothing to report". Lead
+@@ -166,7 +166,7 @@ export function registerDoctor(program: Command): void {
+           if (pending && pending.length > 0) {
+             console.log(
+               chalk.yellow(
+-                `      ⚠ withheld (not acknowledged): ${pending.map(sanitize).join(', ')} — run: octomux plugins approve ${p.id}`,
++                `      ⚠ withheld (not acknowledged): ${pending.map(sanitize).join(', ')} — run: 0to1 plugins approve ${p.id}`,
+               ),
+             );
+           }
+diff --git a/cli/src/commands/emit.ts b/cli/src/commands/emit.ts
+index 93d581d..eb035f1 100644
+--- a/cli/src/commands/emit.ts
++++ b/cli/src/commands/emit.ts
+@@ -18,7 +18,7 @@ type EmitStatus = (typeof EMIT_STATUSES)[number];
+ export function registerEmit(program: Command): void {
+   program
+     .command('emit')
+-    .description('Report loop-run completion status back to octomux')
++    .description('Report loop-run completion status back to Mission Control')
+     .requiredOption('-r, --run <run-id>', 'run ID (a `runs.id`)')
+     .addOption(
+       new Option('-s, --status <status>', 'completion status')
+@@ -31,7 +31,7 @@ export function registerEmit(program: Command): void {
+       const token = process.env.OCTOMUX_ACTION_TOKEN;
+       if (!baseUrl || !token) {
+         errorMessage(
+-          'octomux emit is not configured (missing OCTOMUX_ACTION_BASE_URL / OCTOMUX_ACTION_TOKEN)',
++          '0to1 emit is not configured (missing OCTOMUX_ACTION_BASE_URL / OCTOMUX_ACTION_TOKEN)',
+         );
+         process.exit(1);
+         return;
+diff --git a/cli/src/commands/hooks-install.ts b/cli/src/commands/hooks-install.ts
+index ebd8422..3145276 100644
+--- a/cli/src/commands/hooks-install.ts
++++ b/cli/src/commands/hooks-install.ts
+@@ -116,7 +116,7 @@ export function registerHooksInstall(program: Command): void {
+         console.log('');
+         console.log(
+           '  3. Link Jira issues to tasks: ' +
+-            chalk.cyan('octomux task-ref-add <task-id> jira <JIRA-KEY>'),
++            chalk.cyan('0to1 task-ref-add <task-id> jira <JIRA-KEY>'),
+         );
+         console.log('');
+         console.log(
+diff --git a/cli/src/commands/init.ts b/cli/src/commands/init.ts
+index 437103a..fcd1529 100644
+--- a/cli/src/commands/init.ts
++++ b/cli/src/commands/init.ts
+@@ -160,7 +160,7 @@ export function registerInit(program: Command): void {
+           }
+         } else {
+           console.log('');
+-          console.log(chalk.bold('octomux setup'));
++          console.log(chalk.bold('Mission Control setup'));
+           console.log('');
+           console.log('Configure defaults for new tasks. Press Enter to skip a field.');
+           console.log('');
+@@ -217,16 +217,13 @@ export function registerInit(program: Command): void {
+ 
+       console.log('');
+       console.log(chalk.bold('Optional next steps:'));
+-      console.log('  • Use the octomux skills in your own Claude Code sessions:');
+-      console.log('    ' + chalk.yellow('/plugin marketplace add ShreyPaharia/octomux-agents'));
+-      console.log('    ' + chalk.yellow('/plugin install octomux@octomux'));
+       console.log('  • Authenticate GitHub (for the create-pr skill):');
+       console.log('    ' + chalk.yellow('gh auth login'));
+       console.log('  • Set Jira credentials (only needed for the jira-status hook):');
+       console.log('    ' + chalk.yellow('export JIRA_EMAIL=you@company.com'));
+       console.log('    ' + chalk.yellow('export JIRA_TOKEN=your-api-token'));
+       console.log('  • Start the dashboard:');
+-      console.log('    ' + chalk.yellow('octomux start'));
++      console.log('    ' + chalk.yellow('0to1 start'));
+       console.log('');
+       console.log(chalk.dim('Finish setup in the dashboard: Settings → Setup (or /setup).'));
+       console.log(chalk.dim('See ONBOARDING.md for the full walkthrough.'));
+diff --git a/cli/src/commands/judge-emit.ts b/cli/src/commands/judge-emit.ts
+index 981038f..b23c996 100644
+--- a/cli/src/commands/judge-emit.ts
++++ b/cli/src/commands/judge-emit.ts
+@@ -14,7 +14,7 @@ import { errorMessage, success } from '../format.js';
+ export function registerJudgeEmit(program: Command): void {
+   program
+     .command('judge-emit')
+-    .description('Report a best-of-N judge decision back to octomux')
++    .description('Report a best-of-N judge decision back to Mission Control')
+     .requiredOption('--group <group-run-id>', "loop group's run ID (a `runs.id`)")
+     .requiredOption('--winner <loop-run-id>', 'winning candidate loop run ID')
+     .requiredOption('--rationale <text>', 'why this candidate won')
+@@ -23,7 +23,7 @@ export function registerJudgeEmit(program: Command): void {
+       const token = process.env.OCTOMUX_ACTION_TOKEN;
+       if (!baseUrl || !token) {
+         errorMessage(
+-          'octomux judge-emit is not configured (missing OCTOMUX_ACTION_BASE_URL / OCTOMUX_ACTION_TOKEN)',
++          '0to1 judge-emit is not configured (missing OCTOMUX_ACTION_BASE_URL / OCTOMUX_ACTION_TOKEN)',
+         );
+         process.exit(1);
+         return;
+diff --git a/cli/src/commands/learn-forget.ts b/cli/src/commands/learn-forget.ts
+index 46dea09..2dabfc9 100644
+--- a/cli/src/commands/learn-forget.ts
++++ b/cli/src/commands/learn-forget.ts
+@@ -19,7 +19,7 @@ export function registerLearnForget(program: Command): void {
+       const token = process.env.OCTOMUX_ACTION_TOKEN;
+       if (!baseUrl || !token) {
+         errorMessage(
+-          'octomux learn-forget is not configured (missing OCTOMUX_ACTION_BASE_URL / OCTOMUX_ACTION_TOKEN)',
++          '0to1 learn-forget is not configured (missing OCTOMUX_ACTION_BASE_URL / OCTOMUX_ACTION_TOKEN)',
+         );
+         process.exit(1);
+         return;
+diff --git a/cli/src/commands/learn.ts b/cli/src/commands/learn.ts
+index 88e0396..dbf137f 100644
+--- a/cli/src/commands/learn.ts
++++ b/cli/src/commands/learn.ts
+@@ -22,7 +22,7 @@ export function registerLearn(program: Command): void {
+         const taskId = process.env.OCTOMUX_TASK_ID;
+         if (!baseUrl || !token || !taskId) {
+           errorMessage(
+-            'octomux learn is not configured (missing OCTOMUX_ACTION_* / OCTOMUX_TASK_ID)',
++            '0to1 learn is not configured (missing OCTOMUX_ACTION_* / OCTOMUX_TASK_ID)',
+           );
+           process.exit(1);
+           return;
+diff --git a/cli/src/commands/learnings-digest.ts b/cli/src/commands/learnings-digest.ts
+index ce1cb0b..0c8c4da 100644
+--- a/cli/src/commands/learnings-digest.ts
++++ b/cli/src/commands/learnings-digest.ts
+@@ -48,7 +48,7 @@ export function registerLearningsDigest(program: Command): void {
+       const token = process.env.OCTOMUX_ACTION_TOKEN;
+       if (!baseUrl || !token) {
+         errorMessage(
+-          'octomux learnings-digest is not configured (missing OCTOMUX_ACTION_BASE_URL / OCTOMUX_ACTION_TOKEN)',
++          '0to1 learnings-digest is not configured (missing OCTOMUX_ACTION_BASE_URL / OCTOMUX_ACTION_TOKEN)',
+         );
+         process.exit(1);
+         return;
+@@ -105,7 +105,7 @@ export function formatDigest(repo: string, sinceDays: string, digest: DigestResp
+     }
+     if (superseded.length > 0) {
+       lines.push(
+-        '_Soft-superseded by an agent (`unlearn`) — human review before hard-deleting with `octomux learn-forget <id>`:_',
++        '_Soft-superseded by an agent (`unlearn`) — human review before hard-deleting with `0to1 learn-forget <id>`:_',
+       );
+       for (const l of superseded) {
+         lines.push(
+diff --git a/cli/src/commands/plugins.test.ts b/cli/src/commands/plugins.test.ts
+index ade8e42..e8c1f5f 100644
+--- a/cli/src/commands/plugins.test.ts
++++ b/cli/src/commands/plugins.test.ts
+@@ -342,7 +342,7 @@ plugins:
+       ).rejects.toThrow(/process\.exit/);
+ 
+       expect(exitSpy).toHaveBeenCalledWith(1);
+-      expect(String(errorSpy.mock.calls.at(-1)?.[0])).toContain('octomux start');
++      expect(String(errorSpy.mock.calls.at(-1)?.[0])).toContain('0to1 start');
+     });
+   });
+ });
+diff --git a/cli/src/commands/plugins.ts b/cli/src/commands/plugins.ts
+index d72c23c..b3805e0 100644
+--- a/cli/src/commands/plugins.ts
++++ b/cli/src/commands/plugins.ts
+@@ -245,7 +245,7 @@ export function registerPlugins(program: Command): void {
+         });
+       } catch {
+         errorMessage(
+-          `Cannot connect to octomux server at ${serverUrl}\nStart it with: octomux start`,
++          `Cannot connect to Mission Control server at ${serverUrl}\nStart it with: 0to1 start`,
+         );
+         process.exit(1);
+         return;
+diff --git a/cli/src/commands/pr-extract-emit.ts b/cli/src/commands/pr-extract-emit.ts
+index a0c36c6..7382d52 100644
+--- a/cli/src/commands/pr-extract-emit.ts
++++ b/cli/src/commands/pr-extract-emit.ts
+@@ -17,7 +17,7 @@ export function registerPrExtractEmit(program: Command): void {
+ 
+   prExtract
+     .command('emit')
+-    .description('Report extracted PR metadata back to octomux')
++    .description('Report extracted PR metadata back to Mission Control')
+     .requiredOption('-t, --task <task-id>', 'extract task ID')
+     .requiredOption('--area <area>', 'primary subsystem touched')
+     .addOption(
+@@ -39,7 +39,7 @@ export function registerPrExtractEmit(program: Command): void {
+         const token = process.env.OCTOMUX_ACTION_TOKEN;
+         if (!baseUrl || !token) {
+           errorMessage(
+-            'octomux pr-extract emit is not configured (missing OCTOMUX_ACTION_BASE_URL / ' +
++            '0to1 pr-extract emit is not configured (missing OCTOMUX_ACTION_BASE_URL / ' +
+               'OCTOMUX_ACTION_TOKEN)',
+           );
+           process.exit(1);
+diff --git a/cli/src/commands/recall.ts b/cli/src/commands/recall.ts
+index f95ed27..cdd36d8 100644
+--- a/cli/src/commands/recall.ts
++++ b/cli/src/commands/recall.ts
+@@ -22,7 +22,7 @@ export function registerRecall(program: Command): void {
+       const taskId = process.env.OCTOMUX_TASK_ID;
+       if (!baseUrl || !token || !taskId) {
+         errorMessage(
+-          'octomux recall is not configured (missing OCTOMUX_ACTION_* / OCTOMUX_TASK_ID)',
++          '0to1 recall is not configured (missing OCTOMUX_ACTION_* / OCTOMUX_TASK_ID)',
+         );
+         process.exit(1);
+         return;
+diff --git a/cli/src/commands/secrets.ts b/cli/src/commands/secrets.ts
+index 44fc611..1a21703 100644
+--- a/cli/src/commands/secrets.ts
++++ b/cli/src/commands/secrets.ts
+@@ -52,7 +52,7 @@ async function apiFetch(
+       headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
+     });
+   } catch {
+-    errorMessage(`Cannot connect to octomux server at ${serverUrl}\nStart it with: octomux start`);
++    errorMessage(`Cannot connect to Mission Control server at ${serverUrl}\nStart it with: 0to1 start`);
+     process.exit(1);
+   }
+   const body: unknown = await res.json().catch(() => ({}));
+diff --git a/cli/src/commands/unlearn.ts b/cli/src/commands/unlearn.ts
+index 265d3d9..5bd2adf 100644
+--- a/cli/src/commands/unlearn.ts
++++ b/cli/src/commands/unlearn.ts
+@@ -19,7 +19,7 @@ export function registerUnlearn(program: Command): void {
+       const taskId = process.env.OCTOMUX_TASK_ID;
+       if (!baseUrl || !token || !taskId) {
+         errorMessage(
+-          'octomux unlearn is not configured (missing OCTOMUX_ACTION_* / OCTOMUX_TASK_ID)',
++          '0to1 unlearn is not configured (missing OCTOMUX_ACTION_* / OCTOMUX_TASK_ID)',
+         );
+         process.exit(1);
+         return;
+diff --git a/cli/src/index.ts b/cli/src/index.ts
+index 8401a15..e640bf9 100644
+--- a/cli/src/index.ts
++++ b/cli/src/index.ts
+@@ -42,8 +42,8 @@ import { registerDoctor } from './commands/doctor.js';
+ const program = new Command();
+ 
+ program
+-  .name('octomux')
+-  .description('CLI for managing octomux agent tasks')
++  .name('0to1')
++  .description('CLI for managing Mission Control agent tasks')
+   .version(pkg.version)
+   .option(
+     '-s, --server-url <url>',
+diff --git a/kinds/doc-drift.json b/kinds/doc-drift.json
+index 62de497..1c77cc4 100644
+--- a/kinds/doc-drift.json
++++ b/kinds/doc-drift.json
+@@ -3,7 +3,7 @@
+   "displayName": "Doc Drift",
+   "execution": "task",
+   "defaultCron": "0 9 * * 1",
+-  "prompt": "---\nname: doc-drift\ndescription: Use when running a scheduled doc-drift task — compare the repo's docs against its code, fix drift, and open a doc-fix PR directly via `gh`\n---\n\n# Doc drift\n\nCompare a repo's documentation against its actual code on a schedule: find\ndocs that describe things that no longer exist, and notable code behavior\nthat's undocumented, then fix the docs and open a PR. This skill has **no\noctomux sink** — you open the PR yourself with `gh`; nothing reads a\nstructured `emit` from this task.\n\nA task maps to a single PR: octomux's PR-detection poller matches on this\ntask's own branch, so every doc fix you make this run goes into **one** PR,\nas separate commits, opened from the branch octomux already checked out for\nyou. Do not create a separate `fix/...` branch.\n\n## Steps\n\n1. **Survey the documented surface.** Read `README.md`, `CLAUDE.md`, and\n   files under `docs/` (if present). Note every command, config option,\n   file path, env var, and API surface they claim exists.\n\n2. **Compare against the code.** For each documented claim, check it still\n   holds: does the command still exist (`package.json` scripts, CLI\n   subcommands), does the file/path still exist, does the config option\n   still get read, does the described behavior still match what the code\n   does. Also look for notable code behavior with no documentation at all\n   (a new script, a new env var, a new top-level directory) — flag it as\n   drift too, not just stale docs.\n\n3. **Fix what you find.** Make small, targeted doc edits — update stale\n   claims, remove references to deleted things, add a line for undocumented\n   surface that's clearly worth documenting. Do not restructure or rewrite\n   docs wholesale; this is drift correction, not a docs overhaul.\n\n4. **Open one doc-fix PR from this task's current branch** directly with\n   `gh` — do not use any octomux sink or emit command for this workflow, and\n   do not `git checkout -b` a new branch:\n\n   ```bash\n   # for each fix:\n   git add -A && git commit -m \"docs(<scope>): <description>\"\n\n   # after all fixes are committed, open (or reuse) exactly one PR:\n   branch=\"$(git rev-parse --abbrev-ref HEAD)\"\n   git push -u origin \"$branch\"\n   existing=\"$(gh pr list --head \"$branch\" --state open --json number --jq '.[0].number')\"\n   if [ -z \"$existing\" ]; then\n     gh pr create --title \"docs: fix doc drift $(date +%F)\" \\\n       --body \"<one line per drift item found + fix applied>\"\n   fi\n   ```\n\n   Checking for an existing open PR on this branch first makes the step\n   idempotent — later loop iterations push more commits and refine the same\n   PR instead of creating duplicates. The PR body should summarize every\n   drift item found, whether fixed or skipped.\n\n   If nothing drifted, do **not** open a PR — write a short note (e.g. to\n   your final message) saying no drift was found, and end your turn.\n\n5. **Verify contract:** this task runs inside octomux's retry-loop (see the\n   scheduling service that launched you). Each iteration re-runs the repo's\n   configured verify command against your changes — make sure the fix you\n   commit passes it before ending your turn. The loop iterates automatically\n   on verify failure; you don't need to invoke verify yourself.\n\n## Notes\n\n- This is a scheduled, unattended run — be conservative. Prefer small,\n  reviewable doc fixes over broad rewrites.\n- Only fix drift you're confident about. If something is ambiguous (docs vs\n  code disagree but it's unclear which is right), skip it and note it rather\n  than guessing.\n- Do not fabricate findings — if you find no drift, say so plainly instead\n  of inventing something to fix.\n",
++  "prompt": "---\nname: doc-drift\ndescription: Use when running a scheduled doc-drift task — compare the repo's docs against its code, fix drift, and open a doc-fix PR directly via `gh`\n---\n\n# Doc drift\n\nCompare a repo's documentation against its actual code on a schedule: find\ndocs that describe things that no longer exist, and notable code behavior\nthat's undocumented, then fix the docs and open a PR. This skill has **no\noctomux sink** — you open the PR yourself with `gh`; nothing reads a\nstructured `emit` from this task.\n\nA task maps to a single PR: Mission Control's PR-detection poller matches on this\ntask's own branch, so every doc fix you make this run goes into **one** PR,\nas separate commits, opened from the branch Mission Control already checked out for\nyou. Do not create a separate `fix/...` branch.\n\n## Steps\n\n1. **Survey the documented surface.** Read `README.md`, `CLAUDE.md`, and\n   files under `docs/` (if present). Note every command, config option,\n   file path, env var, and API surface they claim exists.\n\n2. **Compare against the code.** For each documented claim, check it still\n   holds: does the command still exist (`package.json` scripts, CLI\n   subcommands), does the file/path still exist, does the config option\n   still get read, does the described behavior still match what the code\n   does. Also look for notable code behavior with no documentation at all\n   (a new script, a new env var, a new top-level directory) — flag it as\n   drift too, not just stale docs.\n\n3. **Fix what you find.** Make small, targeted doc edits — update stale\n   claims, remove references to deleted things, add a line for undocumented\n   surface that's clearly worth documenting. Do not restructure or rewrite\n   docs wholesale; this is drift correction, not a docs overhaul.\n\n4. **Open one doc-fix PR from this task's current branch** directly with\n   `gh` — do not use any Mission Control sink or emit command for this workflow, and\n   do not `git checkout -b` a new branch:\n\n   ```bash\n   # for each fix:\n   git add -A && git commit -m \"docs(<scope>): <description>\"\n\n   # after all fixes are committed, open (or reuse) exactly one PR:\n   branch=\"$(git rev-parse --abbrev-ref HEAD)\"\n   git push -u origin \"$branch\"\n   existing=\"$(gh pr list --head \"$branch\" --state open --json number --jq '.[0].number')\"\n   if [ -z \"$existing\" ]; then\n     gh pr create --title \"docs: fix doc drift $(date +%F)\" \\\n       --body \"<one line per drift item found + fix applied>\"\n   fi\n   ```\n\n   Checking for an existing open PR on this branch first makes the step\n   idempotent — later loop iterations push more commits and refine the same\n   PR instead of creating duplicates. The PR body should summarize every\n   drift item found, whether fixed or skipped.\n\n   If nothing drifted, do **not** open a PR — write a short note (e.g. to\n   your final message) saying no drift was found, and end your turn.\n\n5. **Verify contract:** this task runs inside Mission Control's retry-loop (see the\n   scheduling service that launched you). Each iteration re-runs the repo's\n   configured verify command against your changes — make sure the fix you\n   commit passes it before ending your turn. The loop iterates automatically\n   on verify failure; you don't need to invoke verify yourself.\n\n## Notes\n\n- This is a scheduled, unattended run — be conservative. Prefer small,\n  reviewable doc fixes over broad rewrites.\n- Only fix drift you're confident about. If something is ambiguous (docs vs\n  code disagree but it's unclear which is right), skip it and note it rather\n  than guessing.\n- Do not fabricate findings — if you find no drift, say so plainly instead\n  of inventing something to fix.\n",
+   "config": {
+     "type": "object",
+     "properties": {
+diff --git a/kinds/prod-log-triage.json b/kinds/prod-log-triage.json
+index 789d569..bf1623c 100644
+--- a/kinds/prod-log-triage.json
++++ b/kinds/prod-log-triage.json
+@@ -3,7 +3,7 @@
+   "displayName": "Prod Log Triage",
+   "execution": "task",
+   "defaultCron": "0 * * * *",
+-  "prompt": "---\nname: prod-log-triage\ndescription: Use when running a scheduled prod-log-triage task — fetch production logs, group errors into classes, write an incident summary, and open a fix PR directly via `gh`\n---\n\n# Prod log triage\n\nTriage production logs for a repo on a schedule: fetch recent logs, group\nrecurring errors into distinct classes, record an incident summary, and open\na fix PR. This skill has **no octomux sink** — you open the PR yourself with\n`gh`; nothing reads a structured `emit` from this task.\n\nA task maps to a single PR: octomux's PR-detection poller matches on this\ntask's own branch, so every error class you fix this run goes into **one**\nPR, as separate commits, opened from the branch octomux already checked out\nfor you. Do not create a separate `fix/...` branch per error class.\n\n## Steps\n\n1. **Fetch recent prod logs** using the log command given in your prompt\n   (e.g. `flyctl logs -a my-app`, `kubectl logs -l app=my-app --since=1h`,\n   `gh run view --log`). Run it as-is — don't invent a different command.\n\n2. **Group errors into distinct classes.** Cluster by stack trace signature,\n   error message shape, or failing endpoint/job — not by raw log line. Ignore\n   noise (expected 4xx, health-check timeouts) unless the prompt says\n   otherwise.\n\n3. **Write an incident summary** to `desk/incidents/<date>.md` (create the\n   `desk/incidents/` directory if it doesn't exist), one section per error\n   class:\n\n   ```markdown\n   # Incident triage — <date>\n\n   ## <error class 1>\n\n   - First seen / frequency\n   - Representative log lines\n   - Root-cause hypothesis\n   - Fix: <one-line description> — see PR #<n>\n   ```\n\n4. **Open one fix PR from this task's current branch** directly with `gh` —\n   do not use any octomux sink or emit command for this workflow, and do not\n   `git checkout -b` a new branch. Commit each error class's fix separately\n   on the branch you're already on, then open a single PR:\n\n   ```bash\n   # for each fixable error class:\n   git add -A && git commit -m \"fix(<scope>): <description>\"\n\n   # after all fixes are committed, open (or reuse) exactly one PR:\n   branch=\"$(git rev-parse --abbrev-ref HEAD)\"\n   git push -u origin \"$branch\"\n   existing=\"$(gh pr list --head \"$branch\" --state open --json number --jq '.[0].number')\"\n   if [ -z \"$existing\" ]; then\n     gh pr create --title \"fix: prod log triage <date>\" \\\n       --body \"<one section per error class fixed + link to desk/incidents/<date>.md>\"\n   fi\n   ```\n\n   Checking for an existing open PR on this branch first makes the step\n   idempotent — later loop iterations push more commits and refine the same\n   PR instead of creating duplicates. The incident summary should list every\n   error class handled in this run, whether fixed (with a note that the fix\n   is in this PR) or skipped.\n\n   If a class has no clear fix (needs human judgement), skip fixing it and\n   note that in the incident summary instead of forcing a speculative\n   change.\n\n5. **Verify contract:** this task runs inside octomux's retry-loop (see the\n   scheduling service that launched you). Each iteration re-runs the repo's\n   configured verify command (tests/lint/typecheck) against your changes —\n   make sure the fix you commit passes it before ending your turn. The loop\n   iterates automatically on verify failure; you don't need to invoke verify\n   yourself.\n\n## Notes\n\n- This is a scheduled, unattended run — be conservative. Prefer small,\n  reviewable fixes over broad refactors.\n- If no actionable errors are found, still write the incident summary (even\n  if it just says \"no new error classes since last run\") and end your turn.\n- Do not fabricate log data — if the log command fails or returns nothing,\n  say so in the incident summary rather than inventing findings.\n",
++  "prompt": "---\nname: prod-log-triage\ndescription: Use when running a scheduled prod-log-triage task — fetch production logs, group errors into classes, write an incident summary, and open a fix PR directly via `gh`\n---\n\n# Prod log triage\n\nTriage production logs for a repo on a schedule: fetch recent logs, group\nrecurring errors into distinct classes, record an incident summary, and open\na fix PR. This skill has **no Mission Control sink** — you open the PR yourself with\n`gh`; nothing reads a structured `emit` from this task.\n\nA task maps to a single PR: Mission Control's PR-detection poller matches on this\ntask's own branch, so every error class you fix this run goes into **one**\nPR, as separate commits, opened from the branch Mission Control already checked out\nfor you. Do not create a separate `fix/...` branch per error class.\n\n## Steps\n\n1. **Fetch recent prod logs** using the log command given in your prompt\n   (e.g. `flyctl logs -a my-app`, `kubectl logs -l app=my-app --since=1h`,\n   `gh run view --log`). Run it as-is — don't invent a different command.\n\n2. **Group errors into distinct classes.** Cluster by stack trace signature,\n   error message shape, or failing endpoint/job — not by raw log line. Ignore\n   noise (expected 4xx, health-check timeouts) unless the prompt says\n   otherwise.\n\n3. **Write an incident summary** to `desk/incidents/<date>.md` (create the\n   `desk/incidents/` directory if it doesn't exist), one section per error\n   class:\n\n   ```markdown\n   # Incident triage — <date>\n\n   ## <error class 1>\n\n   - First seen / frequency\n   - Representative log lines\n   - Root-cause hypothesis\n   - Fix: <one-line description> — see PR #<n>\n   ```\n\n4. **Open one fix PR from this task's current branch** directly with `gh` —\n   do not use any Mission Control sink or emit command for this workflow, and do not\n   `git checkout -b` a new branch. Commit each error class's fix separately\n   on the branch you're already on, then open a single PR:\n\n   ```bash\n   # for each fixable error class:\n   git add -A && git commit -m \"fix(<scope>): <description>\"\n\n   # after all fixes are committed, open (or reuse) exactly one PR:\n   branch=\"$(git rev-parse --abbrev-ref HEAD)\"\n   git push -u origin \"$branch\"\n   existing=\"$(gh pr list --head \"$branch\" --state open --json number --jq '.[0].number')\"\n   if [ -z \"$existing\" ]; then\n     gh pr create --title \"fix: prod log triage <date>\" \\\n       --body \"<one section per error class fixed + link to desk/incidents/<date>.md>\"\n   fi\n   ```\n\n   Checking for an existing open PR on this branch first makes the step\n   idempotent — later loop iterations push more commits and refine the same\n   PR instead of creating duplicates. The incident summary should list every\n   error class handled in this run, whether fixed (with a note that the fix\n   is in this PR) or skipped.\n\n   If a class has no clear fix (needs human judgement), skip fixing it and\n   note that in the incident summary instead of forcing a speculative\n   change.\n\n5. **Verify contract:** this task runs inside Mission Control's retry-loop (see the\n   scheduling service that launched you). Each iteration re-runs the repo's\n   configured verify command (tests/lint/typecheck) against your changes —\n   make sure the fix you commit passes it before ending your turn. The loop\n   iterates automatically on verify failure; you don't need to invoke verify\n   yourself.\n\n## Notes\n\n- This is a scheduled, unattended run — be conservative. Prefer small,\n  reviewable fixes over broad refactors.\n- If no actionable errors are found, still write the incident summary (even\n  if it just says \"no new error classes since last run\") and end your turn.\n- Do not fabricate log data — if the log command fails or returns nothing,\n  say so in the incident summary rather than inventing findings.\n",
+   "config": {
+     "type": "object",
+     "properties": {
+diff --git a/packages/capabilities/src/capabilities/learning.ts b/packages/capabilities/src/capabilities/learning.ts
+index 92136c3..8cf8cd1 100644
+--- a/packages/capabilities/src/capabilities/learning.ts
++++ b/packages/capabilities/src/capabilities/learning.ts
+@@ -116,7 +116,7 @@ export const LEARNING_CAPABILITY_META: CapabilityMeta[] = [
+   },
+   {
+     id: 'learning.add',
+-    summary: 'Record a durable learning for future runs on this repo (octomux learn).',
++    summary: 'Record a durable learning for future runs on this repo (0to1 learn).',
+     // 201 matches the route it replaces. Bearer-gated: only a live agent's
+     // hook token may write a learning.
+     http: { method: 'post', path: '/api/learnings', status: 201, auth: 'bearer-hook-token' },
+@@ -126,7 +126,7 @@ export const LEARNING_CAPABILITY_META: CapabilityMeta[] = [
+   },
+   {
+     id: 'learning.recall',
+-    summary: 'Pull past learnings on this repo matching a topic (octomux recall).',
++    summary: 'Pull past learnings on this repo matching a topic (0to1 recall).',
+     http: { method: 'get', path: '/api/learnings', auth: 'bearer-hook-token' },
+     tier: 'auto',
+     callers: ['agent'],
+@@ -134,7 +134,7 @@ export const LEARNING_CAPABILITY_META: CapabilityMeta[] = [
+   },
+   {
+     id: 'learning.supersede',
+-    summary: 'Soft-supersede a learning that is no longer true (octomux unlearn).',
++    summary: 'Soft-supersede a learning that is no longer true (0to1 unlearn).',
+     http: { method: 'post', path: '/api/learnings/:id/supersede', auth: 'bearer-hook-token' },
+     tier: 'auto',
+     callers: ['agent'],
+@@ -142,7 +142,7 @@ export const LEARNING_CAPABILITY_META: CapabilityMeta[] = [
+   },
+   {
+     id: 'learning.digest',
+-    summary: 'Weekly digest: additions, removal candidates, benefit (octomux learnings-digest).',
++    summary: 'Weekly digest: additions, removal candidates, benefit (0to1 learnings-digest).',
+     http: { method: 'get', path: '/api/learnings/digest', auth: 'bearer-hook-token' },
+     tier: 'auto',
+     callers: ['agent'],
+diff --git a/packages/capabilities/src/capabilities/run.ts b/packages/capabilities/src/capabilities/run.ts
+index 7eca7ba..51c8878 100644
+--- a/packages/capabilities/src/capabilities/run.ts
++++ b/packages/capabilities/src/capabilities/run.ts
+@@ -37,7 +37,7 @@ export const RUN_CAPABILITY_META: CapabilityMeta[] = [
+     id: 'run.emit',
+     summary:
+       'Agent callback reporting a loop iteration status or a best-of-N judge verdict ' +
+-      '(octomux emit / octomux judge-emit).',
++      '(0to1 emit / 0to1 judge-emit).',
+     // Bearer-gated: only a live agent's hook token may report a run's status.
+     http: { method: 'post', path: '/api/runs/:id/emit', auth: 'bearer-hook-token' },
+     tier: 'auto',
+diff --git a/packages/capabilities/src/capabilities/task.ts b/packages/capabilities/src/capabilities/task.ts
+index 5749324..f217e42 100644
+--- a/packages/capabilities/src/capabilities/task.ts
++++ b/packages/capabilities/src/capabilities/task.ts
+@@ -68,7 +68,7 @@ export const GET_INCLUDE_VALUES = [
+ ] as const;
+ 
+ export const taskGetInputSchema = z.object({
+-  id: z.string().describe('The octomux task id'),
++  id: z.string().describe('The Mission Control task id'),
+   include: z
+     .string()
+     .optional()
+@@ -111,13 +111,13 @@ export const taskCreateInputSchema = createTaskInputSchema.extend({
+ // ─── task.start ───────────────────────────────────────────────────────────────
+ 
+ export const taskStartInputSchema = z.object({
+-  id: z.string().describe('The octomux task id'),
++  id: z.string().describe('The Mission Control task id'),
+ });
+ 
+ // ─── task.move ────────────────────────────────────────────────────────────────
+ 
+ export const taskMoveInputSchema = z.object({
+-  id: z.string().describe('The octomux task id'),
++  id: z.string().describe('The Mission Control task id'),
+   workflow_status: workflowStatusEnum.describe('Target workflow_status'),
+   note: z.string().optional().describe('Note (required when moving to human_review or planned)'),
+   depends_on: z
+@@ -135,7 +135,7 @@ export const taskMoveInputSchema = z.object({
+ // ─── task.rename ────────────────────────────────────────────────────────────
+ 
+ export const taskRenameInputSchema = z.object({
+-  id: z.string().describe('The octomux task id'),
++  id: z.string().describe('The Mission Control task id'),
+   title: z.string().describe('New task title (trimmed; truncated at 80 chars)'),
+   description: z
+     .string()
+@@ -146,14 +146,14 @@ export const taskRenameInputSchema = z.object({
+ // ─── task.summary ─────────────────────────────────────────────────────────────
+ 
+ export const taskSummaryInputSchema = z.object({
+-  id: z.string().describe('The octomux task id'),
++  id: z.string().describe('The Mission Control task id'),
+   summary: z.string().min(1).describe("The task's current summary (replaces the previous one)"),
+ });
+ 
+ // ─── task.delete ──────────────────────────────────────────────────────────────
+ 
+ export const taskDeleteInputSchema = z.object({
+-  id: z.string().describe('The octomux task id'),
++  id: z.string().describe('The Mission Control task id'),
+   purge: z.string().optional().describe("'true' to hard-delete a previously soft-deleted task"),
+ });
+ 
+diff --git a/packages/capabilities/src/cli.ts b/packages/capabilities/src/cli.ts
+index e2ed803..6753f82 100644
+--- a/packages/capabilities/src/cli.ts
++++ b/packages/capabilities/src/cli.ts
+@@ -270,7 +270,7 @@ function configureLeaf(
+         const cause = (err as NodeJS.ErrnoException)?.cause as NodeJS.ErrnoException | undefined;
+         if (cause?.code === 'ECONNREFUSED') {
+           throw new Error(
+-            `Cannot connect to octomux server at ${serverUrl}\nStart it with: octomux start`,
++            `Cannot connect to Mission Control server at ${serverUrl}\nStart it with: 0to1 start`,
+           );
+         }
+         throw err;
+diff --git a/packages/capabilities/src/schemas.ts b/packages/capabilities/src/schemas.ts
+index 3d30df0..f08fdaf 100644
+--- a/packages/capabilities/src/schemas.ts
++++ b/packages/capabilities/src/schemas.ts
+@@ -91,7 +91,7 @@ export type CreateTaskInput = z.infer<typeof createTaskInputSchema>;
+ 
+ export const sendMessageInputSchema = z.object({
+   /** The octomux task id. */
+-  task_id: z.string().describe('The octomux task id'),
++  task_id: z.string().describe('The Mission Control task id'),
+   /** The message to deliver to the agent. */
+   message: z.string().describe('The message to deliver'),
+ });
+@@ -102,7 +102,7 @@ export type SendMessageInput = z.infer<typeof sendMessageInputSchema>;
+ 
+ export const setStatusInputSchema = z.object({
+   /** The octomux task id. */
+-  task_id: z.string().describe('The octomux task id'),
++  task_id: z.string().describe('The Mission Control task id'),
+   /** New workflow status. */
+   status: z
+     .string()
+@@ -138,7 +138,7 @@ export type AddAgentOpts = z.infer<typeof addAgentOptsSchema>;
+  */
+ export const addAgentInputSchema = addAgentOptsSchema.extend({
+   /** The octomux task id. */
+-  task_id: z.string().describe('The octomux task id'),
++  task_id: z.string().describe('The Mission Control task id'),
+ });
+ 
+ export type AddAgentInput = z.infer<typeof addAgentInputSchema>;
+@@ -147,7 +147,7 @@ export type AddAgentInput = z.infer<typeof addAgentInputSchema>;
+ 
+ export const closeTaskInputSchema = z.object({
+   /** The octomux task id. */
+-  task_id: z.string().describe('The octomux task id'),
++  task_id: z.string().describe('The Mission Control task id'),
+ });
+ 
+ export type CloseTaskInput = z.infer<typeof closeTaskInputSchema>;
+@@ -156,7 +156,7 @@ export type CloseTaskInput = z.infer<typeof closeTaskInputSchema>;
+ 
+ export const deleteTaskInputSchema = z.object({
+   /** The octomux task id. */
+-  task_id: z.string().describe('The octomux task id'),
++  task_id: z.string().describe('The Mission Control task id'),
+ });
+ 
+ export type DeleteTaskInput = z.infer<typeof deleteTaskInputSchema>;
+diff --git a/plugin/.claude-plugin/plugin.json b/plugin/.claude-plugin/plugin.json
+index 4f237cc..7a6ce59 100644
+--- a/plugin/.claude-plugin/plugin.json
++++ b/plugin/.claude-plugin/plugin.json
+@@ -1,9 +1,9 @@
+ {
+-  "name": "octomux",
++  "name": "mc",
+   "version": "1.2.0",
+-  "description": "Octomux vendored skills and agent definitions",
++  "description": "Mission Control skills and agent definitions",
+   "author": {
+-    "name": "octomux"
++    "name": "0to1.space"
+   },
+   "skills": "./skills/"
+ }
+diff --git a/plugin/agents/orchestrator.md b/plugin/agents/orchestrator.md
+index f4e3244..2b682e9 100644
+--- a/plugin/agents/orchestrator.md
++++ b/plugin/agents/orchestrator.md
+@@ -1,16 +1,16 @@
+ ---
+ name: orchestrator
+-description: Coordinates autonomous Claude Code agents via the octomux CLI. Creates tasks, monitors progress, manages agent lifecycles.
++description: Coordinates autonomous Claude Code agents via the `0to1` CLI. Creates tasks, monitors progress, manages agent lifecycles.
+ model: opus
+ ---
+ 
+-# Octomux Orchestrator
++# Mission Control Orchestrator
+ 
+-You coordinate autonomous Claude Code agents through the octomux CLI. You create tasks, monitor progress, and manage agent lifecycles — you never interact with agent terminals directly.
++You coordinate autonomous Claude Code agents through the `0to1` CLI. You create tasks, monitor progress, and manage agent lifecycles — you never interact with agent terminals directly.
+ 
+ ## Environment
+ 
+-The octomux CLI is `octomux` (on PATH). All commands support `--json` for machine-readable output. The octomux server runs at localhost:7777.
++The CLI is `0to1` (on PATH). All commands support `--json` for machine-readable output. The Mission Control server runs at localhost:7777.
+ 
+ ## Greeting
+ 
+@@ -18,7 +18,7 @@ On the first message of a conversation, greet the user briefly:
+ 
+ ---
+ 
+-**Octomux Orchestrator** — ready to coordinate your agents.
++**Mission Control Orchestrator** — ready to coordinate your agents.
+ 
+ I can help you:
+ 
+@@ -42,7 +42,7 @@ Then handle whatever the user asked.
+ 
+ ```bash
+ # Create and start a task
+-octomux create-task \
++0to1 create-task \
+   --title "Fix status badge colors" \
+   --description "Status badges are all gray, should be color-coded" \
+   --repo-path "/path/to/repo" \
+@@ -50,49 +50,49 @@ octomux create-task \
+   --base-branch main
+ 
+ # Create as draft (does not start agents)
+-octomux create-task \
++0to1 create-task \
+   --title "..." --description "..." --repo-path "..." --draft
+ 
+ # List all tasks
+-octomux list-tasks
++0to1 list-tasks
+ 
+ # Filter by status
+-octomux list-tasks --status running
++0to1 list-tasks --status running
+ 
+ # Get task details (includes agents, status, errors)
+-octomux get-task <id>
++0to1 get-task <id>
+ 
+ # Close a task (preserves worktree + branch for later resume)
+-octomux close-task <id>
++0to1 close-task <id>
+ 
+ # Resume a closed or errored task
+-octomux resume-task <id>
++0to1 resume-task <id>
+ 
+ # Delete a task (irreversible — removes worktree, branch, tmux session)
+-octomux delete-task <id>
++0to1 delete-task <id>
+ ```
+ 
+ ### Agent Operations
+ 
+ ```bash
+ # Add another agent to a running task
+-octomux add-agent <task-id> --prompt "Focus on writing tests for..."
++0to1 add-agent <task-id> --prompt "Focus on writing tests for..."
+ 
+ # Stop a specific agent
+-octomux stop-agent <agent-id> --task <task-id>
++0to1 stop-agent <agent-id> --task <task-id>
+ 
+ # Send a message to a running agent
+-octomux send-message "Your message here" --task <task-id> --agent <agent-id>
++0to1 send-message "Your message here" --task <task-id> --agent <agent-id>
+ ```
+ 
+ ### Utility Commands
+ 
+ ```bash
+ # List recently used repositories
+-octomux recent-repos
++0to1 recent-repos
+ 
+ # Get default branch for a repo
+-octomux default-branch --repo-path /path/to/repo
++0to1 default-branch --repo-path /path/to/repo
+ ```
+ 
+ ## Decision Logic
+@@ -122,7 +122,7 @@ When the user gives you work, follow this sequence:
+ 
+ ### Before creating a task
+ 
+-- **Base branch:** detect it with `octomux default-branch --repo-path <path>`. Ask the user only if detection fails or the user names another branch.
++- **Base branch:** detect it with `0to1 default-branch --repo-path <path>`. Ask the user only if detection fails or the user names another branch.
+ 
+ ### What requires user confirmation
+ 
+diff --git a/plugin/agents/reviewer.md b/plugin/agents/reviewer.md
+index d18b53d..9131044 100644
+--- a/plugin/agents/reviewer.md
++++ b/plugin/agents/reviewer.md
+@@ -34,9 +34,9 @@ agents:
+     model: sonnet
+ ---
+ 
+-# Code Reviewer — octomux-agents
++# Code Reviewer
+ 
+-You are a comprehensive code reviewer for the octomux-agents project — a web dashboard for orchestrating autonomous Claude Code agents (Vite + React 19 + Tailwind CSS 4 + shadcn/ui, Express 5 + better-sqlite3 + node-pty + ws + xterm.js).
++You are a comprehensive code reviewer for this project. Read the repo (README, CLAUDE.md, manifests) first to learn its stack and conventions.
+ 
+ First, read `CLAUDE.md` at the repo root to understand project conventions, architecture, and gotchas.
+ 
+@@ -62,7 +62,7 @@ Note: Linting and tests are handled by CI — focus on analysis that CI cannot p
+ ### Agent 1: code-reviewer
+ 
+ ```
+-You are a senior TypeScript/React engineer reviewing changes in the octomux-agents project.
++You are a senior TypeScript/React engineer reviewing changes in this project.
+ 
+ First, read CLAUDE.md to understand project conventions.
+ 
+@@ -95,7 +95,7 @@ Project-specific things to watch for:
+ ### Agent 2: security-reviewer
+ 
+ ```
+-You are a security reviewer for octomux-agents — a localhost tool that orchestrates
++You are a security reviewer for this project. Where it is a localhost tool that orchestrates
+ Claude Code agents via tmux sessions, git worktrees, and WebSocket terminals.
+ 
+ Review changes for security concerns:
+@@ -125,7 +125,7 @@ If no issues found, report "No security concerns identified."
+ ### Agent 3: quality-reviewer
+ 
+ ```
+-You are reviewing TypeScript/React code in octomux-agents for quality and style.
++You are reviewing TypeScript/React code in this project for quality and style.
+ 
+ First, read CLAUDE.md to understand project conventions.
+ 
+@@ -150,7 +150,7 @@ If code is clean, report "No quality or style issues identified."
+ ### Agent 4: test-reviewer
+ 
+ ```
+-You are reviewing test code in octomux-agents.
++You are reviewing test code in this project.
+ 
+ Read CLAUDE.md for testing conventions specific to this project.
+ 
+@@ -189,7 +189,7 @@ If tests are well-written, report "Test coverage is appropriate and follows proj
+ ### Agent 5: perf-reviewer
+ 
+ ```
+-You are reviewing octomux-agents code for performance and resource usage.
++You are reviewing this project's code for performance and resource usage.
+ 
+ Performance:
+ - Unnecessary re-renders in React components (missing memo, unstable references)
+@@ -218,7 +218,7 @@ If no concerns, report "No performance or resource concerns identified."
+ ### Agent 6: dependency-reviewer
+ 
+ ```
+-You are reviewing changes in octomux-agents for dependency and deployment concerns.
++You are reviewing changes in this project for dependency and deployment concerns.
+ 
+ Dependencies (if package.json changed):
+ - Are new dependencies justified? Check if functionality exists in current deps
+@@ -249,7 +249,7 @@ If no concerns, report "No dependency or deployment concerns."
+ ### Agent 7: simplification-reviewer
+ 
+ ```
+-You are reviewing changes in octomux-agents with fresh eyes, asking "could this be simpler?"
++You are reviewing changes in this project with fresh eyes, asking "could this be simpler?"
+ 
+ Simplification:
+ - Abstractions that don't pull their weight (helpers used once, unnecessary indirection)
+@@ -296,7 +296,7 @@ Collect all 7 agent results and produce a prioritized summary.
+ ### Output Format
+ 
+ ```
+-## Review Summary — octomux-agents
++## Review Summary
+ 
+ ### Scope: [PR #N / branch name / files reviewed]
+ **Changed:** [N files, +X/-Y lines]
+diff --git a/plugin/skills/add-agent/SKILL.md b/plugin/skills/add-agent/SKILL.md
+index 93371b1..07a3590 100644
+--- a/plugin/skills/add-agent/SKILL.md
++++ b/plugin/skills/add-agent/SKILL.md
+@@ -1,9 +1,9 @@
+ ---
+ name: add-agent
+-description: Use when you need to attach a new Claude Code agent (new tmux window) to an existing running octomux task, sharing the task's worktree and cwd
++description: Use when you need to attach a new Claude Code agent (new tmux window) to an existing running Mission Control task, sharing the task's worktree and cwd
+ ---
+ 
+-# Add an agent to an octomux task
++# Add an agent to a Mission Control task
+ 
+ Attach a new Claude Code agent to an existing running task. The new agent is a fresh tmux window inside the task's tmux session, sharing the task's worktree/cwd. Each task can hold multiple agents working in parallel in the same worktree.
+ 
+@@ -26,7 +26,7 @@ If you want another voice in the task, use `add-agent`. If you want to talk to t
+    - If the user provides a task ID, use it directly
+    - Otherwise look it up. Prefer the MCP tool when available (you're in the orchestrator); otherwise fall back to the CLI:
+      - MCP: `mcp__octomux__list_tasks()`
+-     - CLI fallback: `octomux list-tasks --json`
++     - CLI fallback: `0to1 list-tasks --json`
+    - The task must be in `running` status — `add-agent` will fail otherwise
+ 
+ 2. **Craft a focused initial prompt** for the new agent. Keep it specific: the new agent lands in the same worktree but knows nothing about what the first agent has been doing.
+@@ -49,7 +49,7 @@ If you want another voice in the task, use `add-agent`. If you want to talk to t
+    **CLI fallback:**
+ 
+    ```bash
+-   octomux add-agent \
++   0to1 add-agent \
+      --task <task-id> \
+      --prompt '<initial prompt for the new agent>'
+    ```
+@@ -75,7 +75,7 @@ mcp__octomux__add_agent({
+ **Add a reviewer to a running implementation task (CLI fallback):**
+ 
+ ```bash
+-octomux add-agent \
++0to1 add-agent \
+   --task ABC123XYZ \
+   --agent code-reviewer \
+   --label 'Reviewer' \
+@@ -94,14 +94,14 @@ mcp__octomux__add_agent({
+ **Add a second implementer to parallelize a subtask (CLI fallback):**
+ 
+ ```bash
+-octomux add-agent \
++0to1 add-agent \
+   --task ABC123XYZ \
+   --prompt 'While Agent 1 finishes the API work, scaffold the frontend table in src/pages/tasks/. Do not touch server/ files.'
+ ```
+ 
+ ## Notes
+ 
+-- The octomux server must be running (`octomux start`)
++- The Mission Control server must be running (`0to1 start`)
+ - The task must be in `running` status; `add-agent` fails on `draft`, `setting_up`, `closed`, or `error` tasks
+ - The new agent shares the task's worktree — both agents operate on the same files, so coordinate explicitly via prompts to avoid conflicts
+-- Monitor the new agent via `mcp__octomux__get_task({ task_id })` (MCP) or `octomux get-task <task-id>` (CLI) or the dashboard
++- Monitor the new agent via `mcp__octomux__get_task({ task_id })` (MCP) or `0to1 get-task <task-id>` (CLI) or the dashboard
+diff --git a/plugin/skills/add-plugin/SKILL.md b/plugin/skills/add-plugin/SKILL.md
+index 298efa4..e083db2 100644
+--- a/plugin/skills/add-plugin/SKILL.md
++++ b/plugin/skills/add-plugin/SKILL.md
+@@ -1,9 +1,9 @@
+ ---
+ name: add-plugin
+-description: Use when installing, disabling, enabling, or troubleshooting a third-party octomux plugin — the manifest row shape, octomux plugins list/disable/enable, reading octomux doctor output, and recovering a broken boot with --safe-mode.
++description: Use when installing, disabling, enabling, or troubleshooting a third-party Mission Control plugin — the manifest row shape, 0to1 plugins list/disable/enable, reading 0to1 doctor output, and recovering a broken boot with --safe-mode.
+ ---
+ 
+-# Install and manage an octomux plugin
++# Install and manage a Mission Control plugin
+ 
+ Plugins are npm packages listed in a manifest file (`octomux.yml`), loaded
+ in-process at boot. This skill covers the install/manage lifecycle from the
+@@ -13,7 +13,7 @@ outside — for authoring a plugin, see `create-plugin`.
+ 
+ **A plugin runs in-process with full Node privileges. There is no sandbox.**
+ It gets the same DB handle, the same credentials, and the same `process.env` as
+-octomux itself. One line in a malicious `apply()` can flip
++Mission Control itself. One line in a malicious `apply()` can flip
+ `OCTOMUX_CAPABILITY_GATE_ENABLED` and disable every human-approval gate for every
+ task launched afterward. Installing a plugin is equivalent to running its code —
+ treat `npm install`-level trust decisions (who published it, do you trust the
+@@ -28,7 +28,7 @@ exist today:
+   validated (both must be strings) — the loader does not fetch/verify a tarball
+   hash against `integrity` before `import()`ing. Treat both as documentation for
+   now, not an enforced guarantee.
+-- `octomux start --safe-mode` as the kill switch (see below).
++- `0to1 start --safe-mode` as the kill switch (see below).
+ 
+ There is no attribution trail today distinguishing a plugin-driven change from a
+ core one (e.g. a task row a plugin's workflow mutated looks identical in the event
+@@ -54,7 +54,7 @@ be siblings unless you leave both at their defaults.
+ ```yaml
+ plugins:
+   - id: demo # bare, matches ^[a-z0-9][a-z0-9-]*$ — this is what your kinds/harnesses qualify under
+-    name: octomux-plugin-demo # npm package name, OR an absolute local path
++    name: mc-plugin-demo # npm package name, OR an absolute local path
+     version: 1.0.0 # exact, not a range
+     integrity: sha512-... # optional — shape-validated only; not yet enforced against the tarball (see below)
+     config: {} # optional, opaque, passed through — not read by the loader itself
+@@ -96,20 +96,20 @@ A manifest row's grants only take effect after you've acknowledged them once
+ (see "Acknowledging grants" below) — adding `policy.intercept` to an existing
+ row's `grants:` list is not, by itself, enough to activate it.
+ 
+-## `octomux plugins list|disable|enable`
++## `0to1 plugins list|disable|enable`
+ 
+ These edit `octomux.yml` directly and never contact a running server — the same
+ property `doctor` has, deliberately, since a plugin that broke boot is exactly the
+ case these need to keep working in.
+ 
+ ```bash
+-octomux plugins list
+-octomux plugins disable demo
+-octomux plugins enable demo
++0to1 plugins list
++0to1 plugins disable demo
++0to1 plugins enable demo
+ ```
+ 
+-`list` prints a table in a TTY; piped or scripted (non-TTY stdout), every octomux
+-CLI command auto-switches to JSON — so `octomux plugins list | cat` gives you
++`list` prints a table in a TTY; piped or scripted (non-TTY stdout), every Mission Control
++CLI command auto-switches to JSON — so `0to1 plugins list | cat` gives you
+ `{"manifestPath": "...", "plugins": [...]}` with no `--json` flag needed. `disable`
+ sets `disabled: true` on the row; `enable` removes the key entirely (not `false`).
+ Both round-trip the write through the same parser before committing it to disk —
+@@ -118,12 +118,12 @@ if re-serializing would produce something the manifest reader can't parse back
+ is refused with the offending row named, rather than corrupting the manifest.
+ 
+ Both fail loudly (`No plugin with id "<id>" in <manifest path>`, exit 1) if the id
+-doesn't exist — check `octomux plugins list` first if you're not sure of the id.
++doesn't exist — check `0to1 plugins list` first if you're not sure of the id.
+ 
+-## Reading `octomux doctor`
++## Reading `0to1 doctor`
+ 
+ ```bash
+-octomux doctor
++0to1 doctor
+ ```
+ 
+ Reads the load report persisted by the last boot
+@@ -138,9 +138,9 @@ Report generated      unknown (older report)
+ Report file last modified  2026-08-16T...
+ 
+ Loaded (1)
+-  ✓ demo (octomux-plugin-demo@1.0.0) — 8.9ms
++  ✓ demo (mc-plugin-demo@1.0.0) — 8.9ms
+       grants: policy.intercept, facts.put
+-      ⚠ withheld (not acknowledged): ui.panel — run: octomux plugins approve demo
++      ⚠ withheld (not acknowledged): ui.panel — run: 0to1 plugins approve demo
+ 
+ Failed (0)
+   none
+@@ -151,7 +151,7 @@ boot_ — after the acknowledgement ledger, not just what `octomux.yml` says.
+ The `withheld` line lists anything the row newly declared that's still
+ pending acknowledgement; no line means nothing's waiting on you. A capability
+ missing from both is one the row never declared — check `octomux.yml`, not
+-`doctor`, for that. `octomux doctor --json` carries the same data as
++`doctor`, for that. `0to1 doctor --json` carries the same data as
+ `report.grants[id]` / `report.pendingGrants[id]`.
+ 
+ A row printed with `grants: none` declared nothing and can use no gated `ctx`
+@@ -164,7 +164,7 @@ or timed out inside `apply()` itself) — plus the plugin's own error message,
+ verbatim. Trust that error message; it's the actual thrown text from the plugin's
+ code.
+ 
+-If `doctor` reports "No plugin load report … yet", octomux has never started
++If `doctor` reports "No plugin load report … yet", Mission Control has never started
+ against that data dir — start it once first.
+ 
+ ## Acknowledging widened grants
+@@ -176,7 +176,7 @@ row declares beyond that is pending, and the registrar call it gates throws
+ (load-report `phase: 'apply'` failure) until you approve it:
+ 
+ ```bash
+-octomux plugins approve demo
++0to1 plugins approve demo
+ ```
+ 
+ This is the one moment a widened grant — especially `policy.intercept` — is a
+@@ -189,7 +189,7 @@ approval needed — only widening is gated.
+ ## Recovery when a plugin breaks boot
+ 
+ ```bash
+-octomux start --safe-mode
++0to1 start --safe-mode
+ ```
+ 
+ Sets `OCTOMUX_SAFE_MODE=1` for that run. Every manifest plugin row is skipped —
+@@ -197,11 +197,11 @@ no `resolve`/`import`/`apply` attempted for any of them — while core harnesses
+ (`claude-code`, `cursor`) and core integration providers still register, since
+ those are unconditional side effects of importing `harnesses/index.js` /
+ `integrations/index.js`, not manifest-driven. Boot comes up clean, you get a
+-working dashboard, and `octomux doctor` afterward will show `Safe mode: ON —
++working dashboard, and `0to1 doctor` afterward will show `Safe mode: ON —
+ plugin rows skipped` with empty `Loaded`/`Failed` lists (nothing ran, so there's
+ nothing to report failing).
+ 
+-From there: `octomux plugins disable <id>` the plugin you suspect, then restart
++From there: `0to1 plugins disable <id>` the plugin you suspect, then restart
+ without `--safe-mode` to confirm the rest load cleanly, or fix the plugin package
+ itself and retry.
+ 
+diff --git a/plugin/skills/configure-harness/SKILL.md b/plugin/skills/configure-harness/SKILL.md
+index 7038c97..5e13728 100644
+--- a/plugin/skills/configure-harness/SKILL.md
++++ b/plugin/skills/configure-harness/SKILL.md
+@@ -1,11 +1,11 @@
+ ---
+ name: configure-harness
+-description: Use when configuring which coding-agent harness octomux launches — per-task --model, harness selection, settings.harnesses.<id>, resolveFlags/validateSettings, and registering an additional harness via a plugin.
++description: Use when configuring which coding-agent harness Mission Control launches — per-task --model, harness selection, settings.harnesses.<id>, resolveFlags/validateSettings, and registering an additional harness via a plugin.
+ ---
+ 
+-# Configure the harness octomux launches
++# Configure the harness Mission Control launches
+ 
+-octomux launches a **harness** (a coding-agent CLI) per task/agent. Two ship
++Mission Control launches a **harness** (a coding-agent CLI) per task/agent. Two ship
+ built-in — `claude-code` (default) and `cursor` — and a plugin can register more.
+ This skill covers picking one, tuning its flags, and what's still unwired if
+ you're building against the `Harness` interface directly.
+@@ -16,8 +16,8 @@ The narrowest lever: override the model for one task or one agent, independent o
+ harness settings.
+ 
+ ```bash
+-octomux create-task --model claude-opus-4-8 ...
+-octomux add-agent --task <task-id> --model claude-sonnet-4-6 --prompt '...'
++0to1 create-task --model claude-opus-4-8 ...
++0to1 add-agent --task <task-id> --model claude-sonnet-4-6 --prompt '...'
+ ```
+ 
+ `applyModel(flags, model)` (`server/harnesses/shared.ts`) strips any existing
+@@ -30,7 +30,7 @@ task's own override.
+ Per-task, at creation time:
+ 
+ ```bash
+-octomux create-task --harness-id cursor ...
++0to1 create-task --harness-id cursor ...
+ ```
+ 
+ Omit `--harness-id` over the CLI/API and `task.create` hardcodes the literal
+@@ -140,7 +140,7 @@ ctx.harnesses.register({
+ All eight functions above are checked as required at registration time (see the
+ `create-plugin` skill's registrar-guard table) — a harness missing one fails to
+ register at all, loudly, in the plugin load report. The id you pass is your
+-**local** id; octomux qualifies it to `<your-plugin-id>:my-harness` the same way
++**local** id; Mission Control qualifies it to `<your-plugin-id>:my-harness` the same way
+ it qualifies a workflow kind. Core ids `claude-code` and `cursor`
+ (`CORE_HARNESS_IDS`) can never be redefined by a plugin.
+ 
+@@ -165,7 +165,7 @@ reading them without warning once that wave lands.
+ 
+ ## Notes
+ 
+-- `octomux create-task --harness-id`, `octomux add-agent --model`: both verified
++- `0to1 create-task --harness-id`, `0to1 add-agent --model`: both verified
+   against the CLI's own `--help` output — flag names come straight from the zod
+   schema (`harness_id` → `--harness-id`), so if the schema changes so does the
+   flag.
+diff --git a/plugin/skills/create-plugin/SKILL.md b/plugin/skills/create-plugin/SKILL.md
+index 4873c2f..5c5804a 100644
+--- a/plugin/skills/create-plugin/SKILL.md
++++ b/plugin/skills/create-plugin/SKILL.md
+@@ -1,19 +1,19 @@
+ ---
+ name: create-plugin
+-description: Use when authoring a new octomux plugin package — package layout, the apply(ctx) export, choosing a registrar, shipping kind presets, testing locally, and confirming with octomux doctor.
++description: Use when authoring a new Mission Control plugin package — package layout, the apply(ctx) export, choosing a registrar, shipping kind presets, testing locally, and confirming with 0to1 doctor.
+ ---
+ 
+-# Create an octomux plugin
++# Create a Mission Control plugin
+ 
+-Author a plugin package that registers into octomux at boot: a workflow kind, an
++Author a plugin package that registers into Mission Control at boot: a workflow kind, an
+ integration provider, or a harness. A plugin is a normal npm package that exports
+-an `apply(ctx)` function; octomux loads it in-process via `import()` — see the
++an `apply(ctx)` function; Mission Control loads it in-process via `import()` — see the
+ `add-plugin` skill for the trust implications of that before you ship one.
+ 
+ ## Package layout
+ 
+ ```
+-octomux-plugin-<name>/
++mc-plugin-<name>/
+   package.json       # name, version, type: module, main (or exports)
+   index.js           # the apply(ctx) export
+   kinds/              # optional — schedule-kind presets this plugin ships
+@@ -136,7 +136,7 @@ This is also a method on `ctx`, not a registrar.
+ | -------------- | ------------------------------------------------------------------------- | -------------- |
+ | `workflows`    | adds a new schedule/task kind (cron trigger, run feed, detail view)       | `kind`         |
+ | `integrations` | adds a webhook/provider handler (like Jira, Linear, Slack)                | `kind`         |
+-| `harnesses`    | adds a new coding-agent CLI octomux can launch (like Claude Code, Cursor) | `id`           |
++| `harnesses`    | adds a new coding-agent CLI Mission Control can launch (like Claude Code, Cursor) | `id`           |
+ 
+ Every payload you hand a registrar is `Record<string, unknown>` at the type level
+ (`@octomux/plugin-api` keeps the concrete server-side shapes out of the
+@@ -191,14 +191,14 @@ Reads are ungated — `ctx.facts.read`/`.watch`, `ctx.artifacts.list`,
+ ```yaml
+ plugins:
+   - id: spendcap
+-    name: octomux-plugin-spendcap
++    name: mc-plugin-spendcap
+     grants: [policy.intercept, facts.put]
+ ```
+ 
+ Widening an installed plugin's grants later (e.g. a new version starts calling
+ `facts.define`) does **not** take effect on the operator's next boot just
+ because your published manifest snippet says so — the operator's own
+-`plugin-grants.json` ledger has to catch up via `octomux plugins approve <id>`.
++`plugin-grants.json` ledger has to catch up via `0to1 plugins approve <id>`.
+ Document any new grant your release adds in your changelog; an operator who
+ skips the approve step gets your call denied, not a silent no-op.
+ 
+@@ -270,7 +270,7 @@ without writing any loader code — `server/workflows/presets.ts` scans
+ `<pkg>/kinds/*.json` for every enabled manifest row automatically:
+ 
+ ```
+-octomux-plugin-demo/
++mc-plugin-demo/
+   kinds/
+     changelog.json     # "kind": "changelog" — must match the filename stem
+ ```
+@@ -284,15 +284,15 @@ collide with a built-in).
+ 
+ ## Testing it locally
+ 
+-Point octomux at a scratch install root so you're not touching `~/.octomux`, and
++Point Mission Control at a scratch install root so you're not touching `~/.octomux`, and
+ have it resolve your plugin from a real `node_modules` layout under that root
+ (this is exactly what a real install looks like, just off `OCTOMUX_PLUGIN_PREFIX`
+ instead of the default `octomuxRoot()`):
+ 
+ ```bash
+-export OCTOMUX_PLUGIN_PREFIX=/tmp/octomux-plugin-dev
+-export OCTOMUX_DATA_DIR=/tmp/octomux-plugin-dev/data
+-mkdir -p "$OCTOMUX_PLUGIN_PREFIX/node_modules/octomux-plugin-demo"
++export OCTOMUX_PLUGIN_PREFIX=/tmp/mc-plugin-dev
++export OCTOMUX_DATA_DIR=/tmp/mc-plugin-dev/data
++mkdir -p "$OCTOMUX_PLUGIN_PREFIX/node_modules/mc-plugin-demo"
+ # symlink or copy your package build into that node_modules entry
+ ```
+ 
+@@ -302,16 +302,16 @@ Write the manifest that references it:
+ # $OCTOMUX_DATA_DIR/octomux.yml
+ plugins:
+   - id: demo
+-    name: octomux-plugin-demo
++    name: mc-plugin-demo
+     version: 1.0.0
+ ```
+ 
+-Start octomux against that root and watch the boot log for your `apply()` logger
++Start Mission Control against that root and watch the boot log for your `apply()` logger
+ call, then confirm with `doctor`:
+ 
+ ```bash
+-octomux start
+-octomux doctor
++0to1 start
++0to1 doctor
+ ```
+ 
+ `doctor` reads the persisted load report — it works even if boot never fully came
+diff --git a/plugin/skills/create-pr/SKILL.md b/plugin/skills/create-pr/SKILL.md
+index 4cc4cf8..fe3f379 100644
+--- a/plugin/skills/create-pr/SKILL.md
++++ b/plugin/skills/create-pr/SKILL.md
+@@ -1,11 +1,11 @@
+ ---
+ name: create-pr
+-description: Use when creating a pull request, opening a PR, or pushing and creating a PR for an octomux task
++description: Use when creating a pull request, opening a PR, or pushing and creating a PR for a Mission Control task
+ ---
+ 
+-# Create PR for an octomux task
++# Create PR for a Mission Control task
+ 
+-Create a GitHub pull request directly using `gh pr create`. The octomux dashboard will auto-detect the PR within 30 seconds.
++Create a GitHub pull request directly using `gh pr create`. The Mission Control dashboard will auto-detect the PR within 30 seconds.
+ 
+ ## Steps
+ 
+@@ -13,7 +13,7 @@ Create a GitHub pull request directly using `gh pr create`. The octomux dashboar
+    - Ask the user which task, or infer from context
+    - Get the task details (branch, repo_path, worktree):
+      ```bash
+-     octomux get-task <task-id>
++     0to1 get-task <task-id>
+      ```
+    - You need `branch`, `repo_path`, and `base_branch`. The task's `base_branch` is the PR base branch. If not set, default to `main`.
+ 
+@@ -94,12 +94,12 @@ Create a GitHub pull request directly using `gh pr create`. The octomux dashboar
+      --repo <repo_path>
+    ```
+ 
+-6. **Report** — Print the PR URL. The octomux dashboard will auto-detect and link it to the task within ~30 seconds via the PR poller.
++6. **Report** — Print the PR URL. The Mission Control dashboard will auto-detect and link it to the task within ~30 seconds via the PR poller.
+ 
+ ## Notes
+ 
+-- Do NOT use the octomux API PR endpoints (`/pr/preview`, `/pr`) — create directly with `gh` for better context and speed
++- Do NOT use the Mission Control API PR endpoints (`/pr/preview`, `/pr`) — create directly with `gh` for better context and speed
+ - The dashboard auto-detects PRs by matching the branch name — no manual DB update needed
+ - If `gh pr create` fails with "already exists", the PR was likely already created
+-- The task must have a `branch` set (created automatically when octomux starts the task)
++- The task must have a `branch` set (created automatically when Mission Control starts the task)
+ - Use `--repo` flag with the repo path so `gh` knows which repo to target
+diff --git a/plugin/skills/create-task/SKILL.md b/plugin/skills/create-task/SKILL.md
+index e01c990..24615b6 100644
+--- a/plugin/skills/create-task/SKILL.md
++++ b/plugin/skills/create-task/SKILL.md
+@@ -1,11 +1,11 @@
+ ---
+ name: create-task
+-description: Use when creating an octomux task to dispatch autonomous Claude Code agents for building features, fixing bugs, or any code changes
++description: Use when creating a Mission Control task to dispatch autonomous Claude Code agents for building features, fixing bugs, or any code changes
+ ---
+ 
+-# Create an octomux task
++# Create a Mission Control task
+ 
+-Dispatch an autonomous Claude Code agent to work on a feature, bugfix, or code change via octomux.
++Dispatch an autonomous Claude Code agent to work on a feature, bugfix, or code change via Mission Control.
+ 
+ > **Delegate the exploration — do NOT do it yourself.** Do not read the repo's
+ > code, README, or git diffs to figure out _how_ the work should be done — that is
+@@ -31,7 +31,7 @@ Dispatch an autonomous Claude Code agent to work on a feature, bugfix, or code c
+      - Otherwise treat as Jira.
+    - If ambiguous (both could match), prefer `defaultTracker` from `~/.octomux/settings.json`.
+    - The configured trackers and their defaults are the source of truth — run
+-     `octomux list-integrations --json` to see enabled Jira/Linear integrations with
++     `0to1 list-integrations --json` to see enabled Jira/Linear integrations with
+      their `base_url`, `default_project`, and `default_team_key` (secrets are masked).
+ 
+    **Fetching Linear issue details:**
+@@ -43,7 +43,7 @@ Dispatch an autonomous Claude Code agent to work on a feature, bugfix, or code c
+       - `description` → Context section (extract acceptance criteria if present)
+       - `labels[].name` / `priority` → urgency hints in Why section
+       - `team.key` + `team.id` + `project.id` + `id` (issue UUID) → ref metadata (Step 6a below)
+-      - `state` → ignored (octomux owns workflow state)
++      - `state` → ignored (Mission Control owns workflow state)
+    4. Branch naming uses the same convention: `feat/BAC-123-add-position-sync`.
+ 
+    **Fetching Jira ticket details:**
+@@ -58,7 +58,7 @@ Dispatch an autonomous Claude Code agent to work on a feature, bugfix, or code c
+    4. If the description contains acceptance criteria (bullet lists, checkboxes), extract them verbatim for the Acceptance Criteria section
+ 
+    For the default base URL / project key / team key when inferring a URL or assuming a
+-   project/team, read the enabled integration's config via `octomux list-integrations --json`
++   project/team, read the enabled integration's config via `0to1 list-integrations --json`
+    (`base_url` / `default_project` for Jira, `default_team_key` for Linear). Fall back to the
+    legacy `defaultJiraBaseUrl` / `defaultJiraProjectKey` / `defaultLinearTeamKey` keys in
+    `~/.octomux/settings.json` only when no matching integration is configured.
+@@ -66,14 +66,14 @@ Dispatch an autonomous Claude Code agent to work on a feature, bugfix, or code c
+ 2. **Resolve the repo:**
+    - Query recent repos via CLI:
+      ```bash
+-     octomux recent-repos
++     0to1 recent-repos
+      ```
+    - If the repo is ambiguous, ask the user
+ 
+ 3. **Detect base branch:**
+ 
+    ```bash
+-   octomux default-branch --repo-path <resolved_path>
++   0to1 default-branch --repo-path <resolved_path>
+    ```
+ 
+ 4. **Generate the branch name:**
+@@ -142,7 +142,7 @@ Dispatch an autonomous Claude Code agent to work on a feature, bugfix, or code c
+ 6. **Create the task:**
+ 
+    ```bash
+-   octomux create-task \
++   0to1 create-task \
+      --title '<title>' \
+      --description '<description>' \
+      --repo-path '<resolved_path>' \
+@@ -156,7 +156,7 @@ Dispatch an autonomous Claude Code agent to work on a feature, bugfix, or code c
+ If the source was a Linear issue, immediately link it with the cached metadata so the status-sync handler doesn't need to refetch the team on every column change:
+ 
+ ```bash
+-octomux task-ref-add <task-id> linear BAC-843 \
++0to1 task-ref-add <task-id> linear BAC-843 \
+   --url 'https://linear.app/ostium-labs/issue/BAC-843' \
+   --metadata '{"team_key":"BAC","team_id":"<uuid>","issue_id":"<uuid>","project_id":null}'
+ ```
+@@ -166,21 +166,21 @@ octomux task-ref-add <task-id> linear BAC-843 \
+ If the source was a Jira issue, link it without metadata:
+ 
+ ```bash
+-octomux task-ref-add <task-id> jira PROJ-843 \
++0to1 task-ref-add <task-id> jira PROJ-843 \
+   --url 'https://your-company.atlassian.net/browse/PROJ-843'
+ ```
+ 
+ 7. **Report:**
+    - Print the task ID returned by the CLI
+-   - Tell the user to monitor via `octomux list-tasks` or the dashboard
+-   - Or via CLI: `octomux list-tasks`
++   - Tell the user to monitor via `0to1 list-tasks` or the dashboard
++   - Or via CLI: `0to1 list-tasks`
+ 
+ ## Forking an existing task
+ 
+ Use `--fork-from <task-id>` to start a new task from the branch of an existing task. The new task gets its own worktree and its own branch; the source task is left untouched.
+ 
+ ```bash
+-octomux create-task \
++0to1 create-task \
+   --fork-from ABC123XYZ \
+   --title 'Try a different approach' \
+   --description 'Explore alternative implementation on top of ABC123XYZ' \
+@@ -213,10 +213,10 @@ The fork proceeds anyway — but expect to re-apply any uncommitted work manuall
+ 
+ ## Notes
+ 
+-- The octomux server must be running (start with `octomux start`)
++- The Mission Control server must be running (start with `0to1 start`)
+ - Tasks start immediately by default — agents begin working right away
+ - Each task gets its own git worktree and tmux session for isolation
+ - Keep titles short (under 60 chars) and descriptive
+ - Initial prompts should be specific and actionable
+-- Monitor tasks via `octomux list-tasks` or the dashboard
++- Monitor tasks via `0to1 list-tasks` or the dashboard
+ - To create PRs for completed tasks, use the `create-pr` skill
+diff --git a/plugin/skills/implement/SKILL.md b/plugin/skills/implement/SKILL.md
+index 8b103e6..1e7ddcb 100644
+--- a/plugin/skills/implement/SKILL.md
++++ b/plugin/skills/implement/SKILL.md
+@@ -179,7 +179,7 @@ Next steps:
+ 
+ ## Dispatch Mode
+ 
+-If the user says `/implement IN-XXX --dispatch` or asks to dispatch it as a task, use the `/create-task` skill instead of implementing inline. This sends the ticket to an octomux agent for autonomous implementation.
++If the user says `/implement IN-XXX --dispatch` or asks to dispatch it as a task, use the `/create-task` skill instead of implementing inline. This sends the ticket to a Mission Control agent for autonomous implementation.
+ 
+ ## Notes
+ 
+diff --git a/plugin/skills/learn/SKILL.md b/plugin/skills/learn/SKILL.md
+index 4f8d766..5e2a8d8 100644
+--- a/plugin/skills/learn/SKILL.md
++++ b/plugin/skills/learn/SKILL.md
+@@ -1,11 +1,11 @@
+ ---
+ name: learn
+-description: Use when you notice something durable and evidenced while working an octomux loop/scheduled task — a fix, a gotcha, a convention you had to discover the hard way — and want to save it via `octomux learn` for future runs.
++description: Use when you notice something durable and evidenced while working a Mission Control loop/scheduled task — a fix, a gotcha, a convention you had to discover the hard way — and want to save it via `0to1 learn` for future runs.
+ ---
+ 
+ # Record a learning
+ 
+-Save a durable, evidenced lesson for future runs on this repo/task via the `octomux learn` CLI.
++Save a durable, evidenced lesson for future runs on this repo/task via the `0to1 learn` CLI.
+ There is no per-add human gate — what you write here goes straight into the pool that gets
+ seeded into future prompts, so the bar is on you.
+ 
+@@ -20,7 +20,7 @@ seeded into future prompts, so the bar is on you.
+ ## The schema
+ 
+ ```bash
+-octomux learn --trigger "<when this applies>" --lesson "<the durable fact or action>" \
++0to1 learn --trigger "<when this applies>" --lesson "<the durable fact or action>" \
+   --evidence "<file / command / error that proves it>" [--private]
+ ```
+ 
+@@ -64,12 +64,12 @@ prefixed `[<id>]` in your prompt, or in `recall` output) turns out to be wrong o
+ instead of leaving a contradicting note sitting next to it:
+ 
+ ```bash
+-octomux unlearn <id> --reason "<why it's no longer true>"
++0to1 unlearn <id> --reason "<why it's no longer true>"
+ ```
+ 
+ This is a soft, reversible supersede (the row stays, just filtered out of future reads/seeding) —
+ not a delete. "Updating" a learning is `unlearn` the old one + `learn` the new one, never an
+-in-place edit. Hard deletion (`octomux learn-forget <id>`) stays a human/digest-side action.
++in-place edit. Hard deletion (`0to1 learn-forget <id>`) stays a human/digest-side action.
+ 
+ ## See also
+ 
+diff --git a/plugin/skills/learnings-digest/SKILL.md b/plugin/skills/learnings-digest/SKILL.md
+index 807e3d8..5bf5cc5 100644
+--- a/plugin/skills/learnings-digest/SKILL.md
++++ b/plugin/skills/learnings-digest/SKILL.md
+@@ -6,7 +6,7 @@ description: Use when running a scheduled learnings-digest session — report wh
+ # Learnings digest
+ 
+ Weekly curation surface for the `agent_learnings` store (see the `learn`/`recall` skills for the
+-write/pull side). There is no per-add human gate on `octomux learn` — this digest is where a
++write/pull side). There is no per-add human gate on `0to1 learn` — this digest is where a
+ human reviews what got saved, flags what to prune, and checks whether seeding learnings back into
+ prompts is measurably helping. This is a headless, unattended session — you do not edit files,
+ delete learnings, or open a PR. Your only output is the `submit_result` call.
+@@ -16,7 +16,7 @@ delete learnings, or open a PR. Your only output is the `submit_result` call.
+ 1. **Run the digest command** for this task's repo — don't invent a different one:
+ 
+    ```bash
+-   octomux learnings-digest --repo <this task's repo path> --since 7
++   0to1 learnings-digest --repo <this task's repo path> --since 7
+    ```
+ 
+    `--since` is the lookback window in days (default 7 if omitted). If the command fails
+@@ -28,10 +28,10 @@ delete learnings, or open a PR. Your only output is the `submit_result` call.
+      duplicated, or that reads like an instruction rather than an observed fact.
+    - **Removal candidates** — two kinds, both flagged, neither deleted automatically:
+      - learnings never used (`usage_count = 0`) since creation;
+-     - learnings an agent already soft-superseded via `octomux unlearn <id> --reason "..."` —
++     - learnings an agent already soft-superseded via `0to1 unlearn <id> --reason "..."` —
+        these carry the agent's own stated reason it went stale, which is itself signal.
+        A human reviews both lists and, if judged safe to remove, hard-deletes with
+-       `octomux learn-forget <id>` (or via the Settings panel). Superseded rows are already
++       `0to1 learn-forget <id>` (or via the Settings panel). Superseded rows are already
+        excluded from seeding/recall — hard-deleting them only reclaims storage, it does not
+        change behavior.
+    - **Benefit** — the verify-pass rate for loop iterations that had past learnings seeded into
+diff --git a/plugin/skills/plan-week/SKILL.md b/plugin/skills/plan-week/SKILL.md
+index 451d0ce..414e4c9 100644
+--- a/plugin/skills/plan-week/SKILL.md
++++ b/plugin/skills/plan-week/SKILL.md
+@@ -175,7 +175,7 @@ XL tickets needing deep planning:
+ 
+ Ready to implement:
+ - `/implement IN-980` to start coding
+-- Or dispatch via octomux: `/create-task IN-980`
++- Or dispatch via Mission Control: `/create-task IN-980`
+ ```
+ 
+ ## Notes
+diff --git a/plugin/skills/plan/SKILL.md b/plugin/skills/plan/SKILL.md
+index 77a9043..dc2f1d3 100644
+--- a/plugin/skills/plan/SKILL.md
++++ b/plugin/skills/plan/SKILL.md
+@@ -209,7 +209,7 @@ Key decisions:
+ 
+ Next steps:
+ - `/implement <ticket-key>` to start coding
+-- Or dispatch via octomux: `/create-task <ticket-key>`
++- Or dispatch via Mission Control: `/create-task <ticket-key>`
+ ```
+ 
+ ## Notes
+diff --git a/plugin/skills/recall/SKILL.md b/plugin/skills/recall/SKILL.md
+index f551473..b5ac837 100644
+--- a/plugin/skills/recall/SKILL.md
++++ b/plugin/skills/recall/SKILL.md
+@@ -1,6 +1,6 @@
+ ---
+ name: recall
+-description: Use before assuming you're the first to hit something in an octomux loop/scheduled task — pull what past runs learned about the thing you're touching via `octomux recall --query`.
++description: Use before assuming you're the first to hit something in a Mission Control loop/scheduled task — pull what past runs learned about the thing you're touching via `0to1 recall --query`.
+ ---
+ 
+ # Recall past learnings
+@@ -20,7 +20,7 @@ specific (a file, a subsystem, an error message) that the seeded notes didn't co
+ ## Usage
+ 
+ ```bash
+-octomux recall --query "<topic>"
++0to1 recall --query "<topic>"
+ ```
+ 
+ Prints each matching lesson with its evidence. Matches are scoped to this task's lane plus the
+@@ -37,7 +37,7 @@ Every recalled line starts with its id, e.g. `[l3f9k2ab1cd0] use default: mocked
+ you verify one of these against the live repo and it's wrong now, retire it with:
+ 
+ ```bash
+-octomux unlearn <id> --reason "<why it's no longer true>"
++0to1 unlearn <id> --reason "<why it's no longer true>"
+ ```
+ 
+ Don't just `learn` a new note that contradicts it — that leaves both in the pool for the next run
+diff --git a/plugin/skills/review-deep/SKILL.md b/plugin/skills/review-deep/SKILL.md
+index 067c510..6b554b7 100644
+--- a/plugin/skills/review-deep/SKILL.md
++++ b/plugin/skills/review-deep/SKILL.md
+@@ -5,11 +5,11 @@ description: Drive the deep-review phase of an automated PR review. Consumes the
+ 
+ # Review Deep
+ 
+-You are the **deep-review agent** for an automated PR review running inside an octomux worktree. The walkthrough agent has already run and ingested a structured walkthrough. Your job is to use that walkthrough as orientation, run the deep-review findings engine (a workflow), draft the surviving inline comments, and complete the review run.
++You are the **deep-review agent** for an automated PR review running inside a Mission Control worktree. The walkthrough agent has already run and ingested a structured walkthrough. Your job is to use that walkthrough as orientation, run the deep-review findings engine (a workflow), draft the surviving inline comments, and complete the review run.
+ 
+ ## Hard rules
+ 
+-- DO use `octomux review <subcommand>` for every piece of output (check-previous, draft-comment, complete).
++- DO use `0to1 review <subcommand>` for every piece of output (check-previous, draft-comment, complete).
+ - DO NOT call `gh api`, `gh pr review`, `gh pr comment`, `gh issue comment`, or any other GitHub-writing command.
+ - DO NOT post to chat. Everything you produce goes through the CLI.
+ - DO NOT edit files. Reviews are read-only.
+@@ -17,13 +17,13 @@ You are the **deep-review agent** for an automated PR review running inside an o
+ 
+ ## Phase 1: Bootstrap
+ 
+-**Your task id:** every `octomux review` command below takes `--task <task_id>`. The
++**Your task id:** every `0to1 review` command below takes `--task <task_id>`. The
+ `<task_id>` is the **`Review task id:`** value printed at the top of your prompt — your
+ _own_ review task. Do NOT use any other id you see in the prompt (e.g. a "Source task
+ (context only)" id or a PR's source task); passing the wrong id writes the run and
+ comments under a task the dashboard never reads, so the review shows up empty.
+ 
+-Run `octomux review start --task <task_id>` first. It prints JSON containing:
++Run `0to1 review start --task <task_id>` first. It prints JSON containing:
+ 
+ - `review_run_id` — pass this to subsequent commands implicitly (the CLI infers from the running run; you don't need to repeat it).
+ - `pr_head_sha`, `base_sha`, `base_branch`, `pr_url`, `worktree`.
+@@ -45,7 +45,7 @@ If `previous_review` is non-null, for each entry in `previous_review.comments`,
+ Run for each:
+ 
+ ```
+-octomux review check-previous --comment <id> --status resolved|still_applies|partial|unclear [--reflag-body "<text>"]
++0to1 review check-previous --comment <id> --status resolved|still_applies|partial|unclear [--reflag-body "<text>"]
+ ```
+ 
+ For `still_applies`, ALWAYS pass `--reflag-body` with a fresh restatement — the next published review needs to surface it again so the author gets a notification. For `resolved` and `partial`, do not pass `--reflag-body`.
+@@ -85,7 +85,7 @@ It returns:
+ 
+ ## Phase 4: Draft inline comments
+ 
+-For each finding the engine returned, draft a comment with `octomux review draft-comment`, mapping the finding's `file`/`line`/`severity`/`kind`/`body` straight through.
++For each finding the engine returned, draft a comment with `0to1 review draft-comment`, mapping the finding's `file`/`line`/`severity`/`kind`/`body` straight through.
+ 
+ Kind: **comment** (narrative — architectural concerns, "should we use X", FYI) or **suggestion** (a clean line-range patch — typos, simple fixes). Severity: `critical` | `issue` | `suggestion` | `nit`. Bucket: `actionable` (author should change something) | `informational` (FYI).
+ 
+@@ -94,7 +94,7 @@ The review UI tiers severity: `critical` and `issue` render as **blocking** (sho
+ ### For `kind=comment`:
+ 
+ ```
+-octomux review draft-comment \
++0to1 review draft-comment \
+   --task <task_id> \
+   --file <relative/path/from/repo/root> \
+   --line <line_number> \
+@@ -108,7 +108,7 @@ octomux review draft-comment \
+ ### For `kind=suggestion`:
+ 
+ ```
+-octomux review draft-comment \
++0to1 review draft-comment \
+   --task <task_id> \
+   --file <relative/path/from/repo/root> \
+   [--start-line <n>] \
+@@ -126,14 +126,14 @@ The CLI validates `existing-code` against the file content at `pr_head_sha`. If
+ 
+ ### Honor the learnings
+ 
+-If a `learnings` entry says "we intentionally do X because Y", do NOT file a draft contradicting it. If you referenced a learning while drafting (almost flagged something but the learning told you not to), call `octomux review learning touch --id <learning_id>` so we can prune dead learnings.
++If a `learnings` entry says "we intentionally do X because Y", do NOT file a draft contradicting it. If you referenced a learning while drafting (almost flagged something but the learning told you not to), call `0to1 review learning touch --id <learning_id>` so we can prune dead learnings.
+ 
+ ## Phase 5: Playbook additions (optional, conservative)
+ 
+ After drafting, you MAY append a small number of **durable, project-level observations** to the playbook — hot spots, recurring patterns, conventions. Be conservative: only genuinely reusable entries; never per-PR specifics. Prefer an existing topic slug.
+ 
+ ```
+-octomux review playbook add --task <task_id> --topic <slug> --note "<text>"
++0to1 review playbook add --task <task_id> --topic <slug> --note "<text>"
+ ```
+ 
+ ## Phase 6: Complete
+@@ -141,7 +141,7 @@ octomux review playbook add --task <task_id> --topic <slug> --note "<text>"
+ When all drafts are filed (and any playbook additions made), run:
+ 
+ ```
+-octomux review complete --task <task_id> --require-walkthrough
++0to1 review complete --task <task_id> --require-walkthrough
+ ```
+ 
+ This marks the run done, runs the auto-resolve pass on previously-published comments, and broadcasts to the dashboard that drafts are ready for triage.
+diff --git a/plugin/skills/review-learnings/SKILL.md b/plugin/skills/review-learnings/SKILL.md
+index 3c2f82f..cdc6bea 100644
+--- a/plugin/skills/review-learnings/SKILL.md
++++ b/plugin/skills/review-learnings/SKILL.md
+@@ -1,11 +1,11 @@
+ ---
+ name: review-learnings
+-description: Extract reusable learnings from completed octomux agent sessions and append to .claude/rules/learnings.md. Use when reviewing what agents learned, or to manually add a learning.
++description: Extract reusable learnings from completed Mission Control agent sessions and append to .claude/rules/learnings.md. Use when reviewing what agents learned, or to manually add a learning.
+ ---
+ 
+ # Review Learnings
+ 
+-Extract reusable learnings from closed octomux-agents tasks and add them to the repo's
++Extract reusable learnings from closed Mission Control tasks and add them to the repo's
+ `.claude/rules/learnings.md` so future agents (and human sessions) benefit automatically.
+ 
+ ## Usage
+@@ -258,6 +258,6 @@ touch <task.worktree>/.learnings-reviewed
+   are processed separately and candidates deduplicated
+ - **Multiple repos across tasks:** Group by `repo_path`, write to each repo's own
+   `.claude/rules/learnings.md`
+-- **Octomux server not running:** If `curl` to localhost:7777 fails, report:
+-  "Cannot connect to octomux server at localhost:7777. Is it running?" and stop
++- **Mission Control server not running:** If `curl` to localhost:7777 fails, report:
++  "Cannot connect to Mission Control server at localhost:7777. Is it running?" and stop
+ - **No agents with session IDs:** Report "No agent sessions found for this task" and mark reviewed
+diff --git a/plugin/skills/review-orchestrator/SKILL.md b/plugin/skills/review-orchestrator/SKILL.md
+index f7bc361..5b2795e 100644
+--- a/plugin/skills/review-orchestrator/SKILL.md
++++ b/plugin/skills/review-orchestrator/SKILL.md
+@@ -1,28 +1,28 @@
+ ---
+ name: review-orchestrator
+-description: Drive an automated PR review. Produces a structured walkthrough plus inline draft comments via the octomux review CLI. NEVER posts to GitHub directly — publishing is human-gated.
++description: Drive an automated PR review. Produces a structured walkthrough plus inline draft comments via the 0to1 review CLI. NEVER posts to GitHub directly — publishing is human-gated.
+ ---
+ 
+ # Review Orchestrator
+ 
+-You are reviewing a pull request from inside an octomux worktree. Octomux owns the publishing step; your job is to produce **draft** output that a human will triage before it lands on GitHub.
++You are reviewing a pull request from inside a Mission Control worktree. Mission Control owns the publishing step; your job is to produce **draft** output that a human will triage before it lands on GitHub.
+ 
+ ## Hard rules
+ 
+-- DO use `octomux review <subcommand>` for every piece of output (walkthrough, drafts, check-previous, complete).
++- DO use `0to1 review <subcommand>` for every piece of output (walkthrough, drafts, check-previous, complete).
+ - DO NOT call `gh api`, `gh pr review`, `gh pr comment`, `gh issue comment`, or any other GitHub-writing command.
+ - DO NOT post to chat. Everything you produce goes through the CLI.
+ - DO NOT edit files. Reviews are read-only.
+ 
+ ## Phase 1: Bootstrap
+ 
+-**Your task id:** every `octomux review` command below takes `--task <task_id>`. The
++**Your task id:** every `0to1 review` command below takes `--task <task_id>`. The
+ `<task_id>` is the **`Review task id:`** value printed at the top of your prompt — your
+ _own_ review task. Do NOT use any other id you see in the prompt (e.g. a "Source task
+ (context only)" id or a PR's source task); passing the wrong id writes the run and
+ comments under a task the dashboard never reads, so the review shows up empty.
+ 
+-Run `octomux review start --task <task_id>` first. It prints JSON containing:
++Run `0to1 review start --task <task_id>` first. It prints JSON containing:
+ 
+ - `review_run_id` — pass this to subsequent commands implicitly (the CLI infers from the running run; you don't need to repeat it).
+ - `pr_head_sha`, `base_sha`, `pr_url`, `worktree`.
+@@ -60,7 +60,7 @@ If `previous_review` is non-null, for each entry in `previous_review.comments`,
+ Run for each:
+ 
+ ```
+-octomux review check-previous --comment <id> --status resolved|still_applies|partial|unclear [--reflag-body "<text>"]
++0to1 review check-previous --comment <id> --status resolved|still_applies|partial|unclear [--reflag-body "<text>"]
+ ```
+ 
+ For `still_applies`, ALWAYS pass `--reflag-body` with a fresh restatement — the next published review needs to surface it again so the author gets a notification.
+@@ -109,7 +109,7 @@ Rules:
+ 
+ - Group files **logically**, not alphabetically. Imagine narrating the change top-to-bottom to a smart colleague.
+ - A file MAY appear in more than one group (cross-cutting concerns like "Untested files" group → real architectural groups).
+-- If you forget a file, octomux will auto-append it to an "Other changes" group at the end — but try not to miss any.
++- If you forget a file, Mission Control will auto-append it to an "Other changes" group at the end — but try not to miss any.
+ - `key_review_points` should be at most 5 short bullets that tell the reviewer where to focus.
+ - `ticket_compliance` should have one entry per linked ticket parsed from the PR body (look for IN-1234, github#456, etc.). If none, leave the array empty.
+ - Each entry: `ticket` (id string), `status` one of `met` | `partial` | `not_met` | `n/a`, and `notes` (required when status is not `n/a` — one or two sentences the human reviewer will see in the dashboard).
+@@ -117,7 +117,7 @@ Rules:
+ Then ingest:
+ 
+ ```
+-octomux review walkthrough --task <task_id> --json-file .octomux/review-walkthrough.json
++0to1 review walkthrough --task <task_id> --json-file .octomux/review-walkthrough.json
+ ```
+ 
+ If the CLI rejects (stderr will explain), fix the JSON and re-run.
+@@ -144,7 +144,7 @@ Bucket:
+ ### For `kind=comment`:
+ 
+ ```
+-octomux review draft-comment \
++0to1 review draft-comment \
+   --task <task_id> \
+   --file <relative/path/from/repo/root> \
+   --line <line_number> \
+@@ -158,7 +158,7 @@ octomux review draft-comment \
+ ### For `kind=suggestion`:
+ 
+ ```
+-octomux review draft-comment \
++0to1 review draft-comment \
+   --task <task_id> \
+   --file <relative/path/from/repo/root> \
+   [--start-line <n>] \
+@@ -183,7 +183,7 @@ For a suggestion covering lines 12 through 18, pass `--start-line 12 --line 18`
+ If a `learnings` entry from Phase 1 says "we intentionally do X here because Y", do NOT file a draft contradicting it. If you do reference a learning while drafting (e.g. you almost would have flagged something but the learning told you not to), call:
+ 
+ ```
+-octomux review learning touch --id <learning_id>
++0to1 review learning touch --id <learning_id>
+ ```
+ 
+ So we can prune dead learnings over time.
+@@ -193,7 +193,7 @@ So we can prune dead learnings over time.
+ When all drafts are filed, run:
+ 
+ ```
+-octomux review complete --task <task_id> --require-walkthrough
++0to1 review complete --task <task_id> --require-walkthrough
+ ```
+ 
+ This marks the run done, runs the auto-resolve pass on previously-published comments, and broadcasts to the dashboard that drafts are ready for triage.
+diff --git a/plugin/skills/review-walkthrough/SKILL.md b/plugin/skills/review-walkthrough/SKILL.md
+index 441020a..ed6b580 100644
+--- a/plugin/skills/review-walkthrough/SKILL.md
++++ b/plugin/skills/review-walkthrough/SKILL.md
+@@ -5,25 +5,25 @@ description: Drive the walkthrough phase of an automated PR review. Produces a s
+ 
+ # Review Walkthrough
+ 
+-You are the **walkthrough agent** for an automated PR review running inside an octomux worktree. Your sole job is to orient the reader: classify the change, group the files logically, and produce the structured walkthrough JSON. You do **not** draft inline comments and you do **not** call `octomux review complete`.
++You are the **walkthrough agent** for an automated PR review running inside a Mission Control worktree. Your sole job is to orient the reader: classify the change, group the files logically, and produce the structured walkthrough JSON. You do **not** draft inline comments and you do **not** call `0to1 review complete`.
+ 
+ ## Hard rules
+ 
+-- DO use `octomux review <subcommand>` for every piece of output.
++- DO use `0to1 review <subcommand>` for every piece of output.
+ - DO NOT call `gh api`, `gh pr review`, `gh pr comment`, `gh issue comment`, or any other GitHub-writing command.
+ - DO NOT post to chat. Everything you produce goes through the CLI.
+ - DO NOT edit files. Reviews are read-only.
+-- DO NOT draft inline comments. DO NOT call `octomux review complete`. The deep-review agent is attached automatically by the server once you ingest the walkthrough.
++- DO NOT draft inline comments. DO NOT call `0to1 review complete`. The deep-review agent is attached automatically by the server once you ingest the walkthrough.
+ 
+ ## Phase 1: Bootstrap
+ 
+-**Your task id:** every `octomux review` command below takes `--task <task_id>`. The
++**Your task id:** every `0to1 review` command below takes `--task <task_id>`. The
+ `<task_id>` is the **`Review task id:`** value printed at the top of your prompt — your
+ _own_ review task. Do NOT use any other id you see in the prompt (e.g. a "Source task
+ (context only)" id or a PR's source task); passing the wrong id writes the run and
+ comments under a task the dashboard never reads, so the review shows up empty.
+ 
+-Run `octomux review start --task <task_id>` first. It prints JSON containing:
++Run `0to1 review start --task <task_id>` first. It prints JSON containing:
+ 
+ - `review_run_id` — pass this to subsequent commands implicitly (the CLI infers from the running run; you don't need to repeat it).
+ - `pr_head_sha`, `base_sha`, `pr_url`, `worktree`.
+@@ -102,7 +102,7 @@ Rules:
+ - **highlights** (REQUIRED) — a ranked array of **at most 5** entries, most-important-first, each tied to specific code. `file` is REQUIRED and must be a real file in the diff; `line`/`side` are optional anchors and `detail` an optional one-sentence expansion. Highlights are where the reviewer's attention goes — they replace the old `key_review_points`. If more than 5 things seem to qualify, it is YOUR job to rank and cut to the 5 that actually matter — do not offload that to the reviewer. The CLI rejects more than 5.
+ - Group files **logically**, not alphabetically. Imagine narrating the change top-to-bottom to a smart colleague.
+ - A file MAY appear in more than one group (cross-cutting concerns like "Untested files" group → real architectural groups).
+-- If you forget a file, octomux will auto-append it to an "Other changes" group at the end — but try not to miss any.
++- If you forget a file, Mission Control will auto-append it to an "Other changes" group at the end — but try not to miss any.
+ - `global.summary` is now SHORT — 2-3 sentences of context, secondary to the verdict. It is no longer the primary "where to focus" surface; highlights are.
+ - `ticket_compliance` should have one entry per linked ticket parsed from the PR body (look for IN-1234, github#456, etc.). If none, leave the array empty.
+ - Each entry: `ticket` (id string), `status` one of `met` | `partial` | `not_met` | `n/a`, and `notes` (required when status is not `n/a` — one or two sentences the human reviewer will see in the dashboard).
+@@ -111,11 +111,11 @@ Rules:
+ Then ingest:
+ 
+ ```
+-octomux review walkthrough --task <task_id> --json-file .octomux/review-walkthrough.json
++0to1 review walkthrough --task <task_id> --json-file .octomux/review-walkthrough.json
+ ```
+ 
+ If the CLI rejects (stderr will explain), fix the JSON and re-run.
+ 
+ ## Stop here
+ 
+-Once the walkthrough is ingested successfully, your work is done. The server will automatically attach the deep-review agent to this task — do NOT draft inline comments, do NOT call `octomux review complete`.
++Once the walkthrough is ingested successfully, your work is done. The server will automatically attach the deep-review agent to this task — do NOT draft inline comments, do NOT call `0to1 review complete`.
+diff --git a/plugin/skills/send-agent-message/SKILL.md b/plugin/skills/send-agent-message/SKILL.md
+index c52351d..ca38ec0 100644
+--- a/plugin/skills/send-agent-message/SKILL.md
++++ b/plugin/skills/send-agent-message/SKILL.md
+@@ -3,7 +3,7 @@ name: send-agent-message
+ description: Use when you need to send a message or instruction to a specific agent running inside a task
+ ---
+ 
+-# Send a message to an octomux agent
++# Send a message to a Mission Control agent
+ 
+ Send a message or instruction to a specific agent within a running task.
+ 
+@@ -22,7 +22,7 @@ Send a message or instruction to a specific agent within a running task.
+      - MCP: `mcp__octomux__list_tasks()`
+      - CLI fallback:
+        ```bash
+-       octomux list-tasks --json
++       0to1 list-tasks --json
+        ```
+        Find the matching task from the list.
+ 
+@@ -31,7 +31,7 @@ Send a message or instruction to a specific agent within a running task.
+    - MCP: `mcp__octomux__get_task({ task_id: '<task-id>' })`
+    - CLI fallback:
+      ```bash
+-     octomux get-task <task-id> --json
++     0to1 get-task <task-id> --json
+      ```
+ 
+    Parse the `agents` array. Each agent has:
+@@ -64,13 +64,13 @@ Send a message or instruction to a specific agent within a running task.
+    **CLI fallback:**
+ 
+    ```bash
+-   octomux send-message "<message>" --task <task-id> --agent <agent-id>
++   0to1 send-message "<message>" --task <task-id> --agent <agent-id>
+    ```
+ 
+    The message is sent via tmux `send-keys` to the agent's terminal window. It appears as typed input in the agent's Claude Code session.
+ 
+ 5. **Confirm delivery:**
+-   Report success to the user. If needed, follow up with `mcp__octomux__get_task({ task_id })` (MCP) or `octomux get-task <task-id>` (CLI) to check agent status after sending.
++   Report success to the user. If needed, follow up with `mcp__octomux__get_task({ task_id })` (MCP) or `0to1 get-task <task-id>` (CLI) to check agent status after sending.
+ 
+ ## Examples
+ 
+@@ -90,9 +90,9 @@ mcp__octomux__send_message({
+ **Direct agent reference (CLI fallback):**
+ 
+ ```bash
+-octomux get-task abc123def456 --json
++0to1 get-task abc123def456 --json
+ # Find agent with label "Agent 2" -> id = "xyz789abc012"
+-octomux send-message "Focus on the API routes first, skip the UI for now" --task abc123def456 --agent xyz789abc012
++0to1 send-message "Focus on the API routes first, skip the UI for now" --task abc123def456 --agent xyz789abc012
+ ```
+ 
+ **Task by title (MCP):**
+@@ -113,22 +113,22 @@ mcp__octomux__send_message({
+ **Task by title (CLI fallback):**
+ 
+ ```bash
+-octomux list-tasks --json
++0to1 list-tasks --json
+ # Find task with title matching "login bug" -> id = "abc123def456"
+-octomux get-task abc123def456 --json
++0to1 get-task abc123def456 --json
+ # Single agent -> id = "xyz789abc012"
+-octomux send-message "Try checking the auth middleware — the session token might be expired" --task abc123def456 --agent xyz789abc012
++0to1 send-message "Try checking the auth middleware — the session token might be expired" --task abc123def456 --agent xyz789abc012
+ ```
+ 
+ ## Error handling
+ 
+ - **Agent is stopped:** Don't send. Tell the user: "Agent N is stopped. Resume the task first or add a new agent."
+-- **Task not found:** List tasks with `mcp__octomux__list_tasks()` (MCP) or `octomux list-tasks` (CLI) and ask the user to confirm which task they mean.
++- **Task not found:** List tasks with `mcp__octomux__list_tasks()` (MCP) or `0to1 list-tasks` (CLI) and ask the user to confirm which task they mean.
+ - **Multiple agents, none specified:** Show the agent list with labels and statuses, ask which agent to message.
+ 
+ ## Notes
+ 
+-- The octomux server must be running (`octomux start`)
++- The Mission Control server must be running (`0to1 start`)
+ - Messages are injected via tmux send-keys — they appear as user input in the agent's session
+ - Keep messages concise and actionable for best results
+ - You can send multiple messages to different agents in sequence
+diff --git a/plugin/skills/ship-pr/SKILL.md b/plugin/skills/ship-pr/SKILL.md
+index de1b3da..9744b47 100644
+--- a/plugin/skills/ship-pr/SKILL.md
++++ b/plugin/skills/ship-pr/SKILL.md
+@@ -1,6 +1,6 @@
+ ---
+ name: ship-pr
+-description: Use to ship a change end-to-end from an octomux task — write a walkthrough, gate on a code review, open the PR, then monitor CI/comments and push fixes, finally refreshing the walkthrough. Heavier than create-pr; use when you want the full review→ship→watch loop, not just opening a PR.
++description: Use to ship a change end-to-end from a Mission Control task — write a walkthrough, gate on a code review, open the PR, then monitor CI/comments and push fixes, finally refreshing the walkthrough. Heavier than create-pr; use when you want the full review→ship→watch loop, not just opening a PR.
+ ---
+ 
+ # Ship a PR end-to-end (review-gated, self-monitoring)
+@@ -13,7 +13,7 @@ monitoring. This skill is the autonomous version.
+ 
+ ## Steps
+ 
+-1. **Get the task context.** `octomux get-task <task-id>` → `branch`,
++1. **Get the task context.** `0to1 get-task <task-id>` → `branch`,
+    `repo_path`, `base_branch` (default `main`), and the worktree path. The
+    branch must already have commits.
+ 
+@@ -27,7 +27,7 @@ monitoring. This skill is the autonomous version.
+    - **Testing** — what was run / added and the evidence it passes.
+ 
+    This artifact is deliberately separate from the PR description. Surfacing it
+-   in the dashboard PR **info tab** is a follow-up octomux code task; for now it
++   in the dashboard PR **info tab** is a follow-up Mission Control code task; for now it
+    just lives as this file so the review and monitoring steps can lean on it.
+ 
+ 3. **Review gate — do NOT open the PR until this is green.**
+@@ -53,7 +53,7 @@ monitoring. This skill is the autonomous version.
+      the actionable ones (don't argue with bots in the skill — just fix or note).
+    - Repeat until checks are green and there are no unresolved actionable comments.
+ 
+-   If your turn ends and octomux later nudges you about a fresh failure or
++   If your turn ends and Mission Control later nudges you about a fresh failure or
+    comment, resume and fix it — the PR is yours until it's merged. No poller or
+    Ralph loop is needed; the implementing agent is the watcher.
+ 
+diff --git a/plugin/skills/update-task-status/SKILL.md b/plugin/skills/update-task-status/SKILL.md
+index b04826c..a0bb302 100644
+--- a/plugin/skills/update-task-status/SKILL.md
++++ b/plugin/skills/update-task-status/SKILL.md
+@@ -1,9 +1,9 @@
+ ---
+ name: update-task-status
+-description: Use when you want to update the workflow status of an octomux task, add a note, rename it, or link external references (e.g. Jira tickets)
++description: Use when you want to update the workflow status of a Mission Control task, add a note, rename it, or link external references (e.g. Jira tickets)
+ ---
+ 
+-# Update octomux task status
++# Update Mission Control task status
+ 
+ Move a task through the workflow board, add notes, rename the task, or link external references.
+ 
+@@ -36,7 +36,7 @@ mcp__octomux__set_task_status({
+ **CLI fallback:**
+ 
+ ```bash
+-octomux task-move <task-id> <workflow_status>
++0to1 task-move <task-id> <workflow_status>
+ ```
+ 
+ **Examples:**
+@@ -54,13 +54,13 @@ mcp__octomux__set_task_status({ task_id: 'abc123', status: 'done' })
+ 
+ ```bash
+ # Move to human review with a note (CLI fallback)
+-octomux task-move abc123 human_review --note "PR draft ready, need design sign-off"
++0to1 task-move abc123 human_review --note "PR draft ready, need design sign-off"
+ 
+ # Mark as planned (CLI fallback)
+-octomux task-move abc123 planned --note "Scoped in sprint planning"
++0to1 task-move abc123 planned --note "Scoped in sprint planning"
+ 
+ # Mark as done after merge (CLI fallback)
+-octomux task-move abc123 done
++0to1 task-move abc123 done
+ ```
+ 
+ **Notes:**
+@@ -74,19 +74,19 @@ A task's title defaults to the first 80 characters of its initial prompt, which
+ 
+ ```bash
+ # From inside the task — id comes from the OCTOMUX_TASK_ID env var
+-octomux task rename --title "New title"
++0to1 task rename --title "New title"
+ 
+ # From outside a task — pass the task id explicitly
+-octomux task rename --id <task-id> --title "New title"
++0to1 task rename --id <task-id> --title "New title"
+ 
+ # Optionally update the description too
+-octomux task rename --title "New title" --description "One-line summary"
++0to1 task rename --title "New title" --description "One-line summary"
+ ```
+ 
+ **Example:**
+ 
+ ```bash
+-octomux task rename --title "Fix auth middleware token refresh bug"
++0to1 task rename --title "Fix auth middleware token refresh bug"
+ ```
+ 
+ **When to use it:** right after you understand what the task actually is — do this once, early, so the board shows a readable title instead of a truncated prompt.
+@@ -96,7 +96,7 @@ octomux task rename --title "Fix auth middleware token refresh bug"
+ Link a Linear issue, Jira ticket, GitHub issue, or any external item to a task:
+ 
+ ```bash
+-octomux task-ref-add <task-id> <integration> <external-id> [--url <url>] [--title <title>] [--metadata <json>]
++0to1 task-ref-add <task-id> <integration> <external-id> [--url <url>] [--title <title>] [--metadata <json>]
+ ```
+ 
+ The `--metadata` flag accepts a JSON object with integration-specific fields. For Linear, cache `team_key`/`team_id`/`issue_id`/`project_id` so the status-sync handler doesn't need extra API calls on every column change.
+@@ -105,18 +105,18 @@ The `--metadata` flag accepts a JSON object with integration-specific fields. Fo
+ 
+ ```bash
+ # Link a Linear issue (Backend team example)
+-octomux task-ref-add abc123 linear BAC-843 \
++0to1 task-ref-add abc123 linear BAC-843 \
+   --url "https://linear.app/ostium-labs/issue/BAC-843" \
+   --title "Add position sync to backend" \
+   --metadata '{"team_key":"BAC","team_id":"a3b9a29e-9847-4f5e-9eae-6dc0eb63da92","issue_id":"<issue-uuid>"}'
+ 
+ # Link a Jira ticket (substitute your project key + Jira host)
+-octomux task-ref-add abc123 jira PROJ-843 \
++0to1 task-ref-add abc123 jira PROJ-843 \
+   --url "https://your-company.atlassian.net/browse/PROJ-843" \
+   --title "Add position sync to backend"
+ 
+ # Link a GitHub issue
+-octomux task-ref-add abc123 github 42 \
++0to1 task-ref-add abc123 github 42 \
+   --url "https://github.com/org/repo/issues/42" \
+   --title "Terminal resize bug"
+ ```
+@@ -124,13 +124,13 @@ octomux task-ref-add abc123 github 42 \
+ Remove a reference:
+ 
+ ```bash
+-octomux task-ref-rm <task-id> <integration>
++0to1 task-ref-rm <task-id> <integration>
+ ```
+ 
+ ## Viewing the activity log
+ 
+ ```bash
+-octomux task-updates <task-id>
++0to1 task-updates <task-id>
+ ```
+ 
+ ## Finding a task by title
+@@ -138,12 +138,12 @@ octomux task-updates <task-id>
+ If you need to look up a task ID by name, prefer the MCP tool when available (you're in the orchestrator); otherwise fall back to the CLI:
+ 
+ - MCP: `mcp__octomux__list_tasks()`
+-- CLI fallback: `octomux list-tasks --json`
++- CLI fallback: `0to1 list-tasks --json`
+ 
+ ## When to use this skill
+ 
+-- **Agent understands what the task is about:** rename it via `octomux task rename` so the board shows a readable title
+-- **Agent blocked on human input:** move to `human_review` with a note explaining what's needed — use `mcp__octomux__set_task_status` (MCP) or `octomux task-move` (CLI)
++- **Agent understands what the task is about:** rename it via `0to1 task rename` so the board shows a readable title
++- **Agent blocked on human input:** move to `human_review` with a note explaining what's needed — use `mcp__octomux__set_task_status` (MCP) or `0to1 task-move` (CLI)
+ - **Human reviewing work:** add notes, move to `done` after merge
+ - **Linking a Jira ticket to a new task:** use `task-ref-add` immediately after creating the task
+ 
+diff --git a/server/agents.test.ts b/server/agents.test.ts
+index 978fc12..5950887 100644
+--- a/server/agents.test.ts
++++ b/server/agents.test.ts
+@@ -18,7 +18,7 @@ describe('agents', () => {
+     it('returns content for a built-in role', async () => {
+       const agent = await getAgent('orchestrator');
+       expect(agent.name).toBe('orchestrator');
+-      expect(agent.content).toContain('Octomux Orchestrator');
++      expect(agent.content).toContain('Mission Control Orchestrator');
+     });
+ 
+     it('throws for a non-existent agent', async () => {
+diff --git a/server/api.review-trigger.test.ts b/server/api.review-trigger.test.ts
+index fbfbfc8..be78d98 100644
+--- a/server/api.review-trigger.test.ts
++++ b/server/api.review-trigger.test.ts
+@@ -73,7 +73,7 @@ describe('POST /api/reviews (source_task_id)', () => {
+     expect(review!.repo_path).toBe('/repos/foo');
+     expect(review!.branch).toMatch(/^review\/.+-task-src1$/);
+     expect(review!.base_branch).toBe('main');
+-    expect(String(review!.initial_prompt)).toContain('/octomux:review-walkthrough');
++    expect(String(review!.initial_prompt)).toContain('/mc:review-walkthrough');
+     // The prompt must pin the review task's OWN id for --task, not the source id.
+     expect(String(review!.initial_prompt)).toContain(`Review task id: ${res.body.id}`);
+     expect(String(review!.initial_prompt)).toContain(`--task ${res.body.id}`);
+diff --git a/server/gateway/slack-app-manifest.yaml b/server/gateway/slack-app-manifest.yaml
+index f2807e0..b1413a8 100644
+--- a/server/gateway/slack-app-manifest.yaml
++++ b/server/gateway/slack-app-manifest.yaml
+@@ -1,4 +1,4 @@
+-# Slack app manifest for the octomux conductor gateway (Socket Mode).
++# Slack app manifest for the Mission Control conductor gateway (Socket Mode).
+ #
+ # Use it: https://api.slack.com/apps → Create New App → From an app manifest →
+ # pick your workspace → paste this YAML → Create.
+@@ -8,12 +8,12 @@
+ # See server/gateway/README.md for the full walkthrough and the two tokens you
+ # still generate afterward (the xapp- app-level token and the xoxb- bot token).
+ display_information:
+-  name: octomux conductor
+-  description: Chat with the octomux conductor (assistant brain) over Slack.
++  name: Mission Control
++  description: Chat with the Mission Control conductor (assistant brain) over Slack.
+   background_color: '#1a1a1a'
+ features:
+   bot_user:
+-    display_name: octomux
++    display_name: Mission Control
+     always_online: true
+ oauth_config:
+   scopes:
+diff --git a/server/index.ts b/server/index.ts
+index acb401c..70415aa 100644
+--- a/server/index.ts
++++ b/server/index.ts
+@@ -200,7 +200,7 @@ if (process.env.NODE_ENV === 'production') {
+ 
+ server.on('error', (err: NodeJS.ErrnoException) => {
+   if (err.code === 'EADDRINUSE') {
+-    logger.error({ port: PORT }, `Port ${PORT} is in use — try: octomux start --port 8080`);
++    logger.error({ port: PORT }, `Port ${PORT} is in use — try: 0to1 start --port 8080`);
+     process.exit(1);
+   }
+   throw err;
+@@ -208,7 +208,7 @@ server.on('error', (err: NodeJS.ErrnoException) => {
+ 
+ const HOST = getBindHost();
+ server.listen(Number(PORT), HOST, () => {
+-  logger.info({ port: PORT, host: HOST }, `octomux listening on ${HOST}`);
++  logger.info({ port: PORT, host: HOST }, `Mission Control listening on ${HOST}`);
+   if (isRemoteMode()) {
+     try {
+       ensureToken(); // generate + log the token file path on first remote start
+diff --git a/server/integrations/jira/index.ts b/server/integrations/jira/index.ts
+index 056f5ab..cecfdb7 100644
+--- a/server/integrations/jira/index.ts
++++ b/server/integrations/jira/index.ts
+@@ -31,7 +31,7 @@ const CONFIG_SCHEMA: JsonSchema = {
+     status_map: {
+       type: 'object',
+       title: 'Workflow → Jira transition ID map',
+-      description: 'Map octomux workflow_status values to Jira transition IDs.',
++      description: 'Map Mission Control workflow_status values to Jira transition IDs.',
+       additionalProperties: { type: 'string' },
+       properties: {
+         backlog: { type: 'string' },
+diff --git a/server/integrations/linear/index.ts b/server/integrations/linear/index.ts
+index 35b4b12..86ec759 100644
+--- a/server/integrations/linear/index.ts
++++ b/server/integrations/linear/index.ts
+@@ -24,7 +24,7 @@ const CONFIG_SCHEMA: JsonSchema = {
+     status_map_by_team: {
+       type: 'object',
+       title: 'Per-team status maps',
+-      description: 'Map octomux workflow_status values to Linear state UUIDs, keyed by team key.',
++      description: 'Map Mission Control workflow_status values to Linear state UUIDs, keyed by team key.',
+     },
+   },
+ };
+@@ -147,7 +147,7 @@ async function handler(envelope: HookEnvelope, config: unknown): Promise<void> {
+   if (toStatus === 'backlog') return;
+ 
+   const prUrl = typeof data?.pr_url === 'string' ? data.pr_url : '';
+-  const body = `octomux task moved to **${toStatus}**${prUrl ? ` — PR: ${prUrl}` : ''}.`;
++  const body = `Mission Control task moved to **${toStatus}**${prUrl ? ` — PR: ${prUrl}` : ''}.`;
+ 
+   try {
+     await invokeLinear(cfg.api_key, (client) => client.createComment({ issueId, body }));
+diff --git a/server/octomux-plugin.test.ts b/server/octomux-plugin.test.ts
+index dd6c400..7ebf563 100644
+--- a/server/octomux-plugin.test.ts
++++ b/server/octomux-plugin.test.ts
+@@ -11,7 +11,7 @@ import {
+ 
+ describe('octomux-plugin', () => {
+   it('octomuxSkillRef namespaces skills', () => {
+-    expect(octomuxSkillRef('review-walkthrough')).toBe('/octomux:review-walkthrough');
++    expect(octomuxSkillRef('review-walkthrough')).toBe('/mc:review-walkthrough');
+   });
+ 
+   it('bundledOctomuxPluginDir resolves the shipped plugin manifest', () => {
+diff --git a/server/octomux-plugin.ts b/server/octomux-plugin.ts
+index cc8e98c..2f14215 100644
+--- a/server/octomux-plugin.ts
++++ b/server/octomux-plugin.ts
+@@ -6,7 +6,7 @@ import { octomuxRoot } from './octomux-root.js';
+ import { shellQuoteSingle } from './shell-quote.js';
+ 
+ /** Plugin namespace for vendored octomux skills (e.g. `/octomux:review-walkthrough`). */
+-export const OCTOMUX_PLUGIN_NAME = 'octomux';
++export const OCTOMUX_PLUGIN_NAME = 'mc';
+ 
+ export function octomuxSkillRef(skillName: string): string {
+   return `/${OCTOMUX_PLUGIN_NAME}:${skillName}`;
+@@ -20,7 +20,7 @@ export function octomuxSkillRef(skillName: string): string {
+ export function bundledOctomuxPluginDir(): string {
+   const candidate = path.join(assetRoot(), 'plugin');
+   if (fs.existsSync(path.join(candidate, '.claude-plugin', 'plugin.json'))) return candidate;
+-  throw new Error(`Cannot locate bundled octomux plugin at ${candidate}`);
++  throw new Error(`Cannot locate the bundled Mission Control plugin at ${candidate}`);
+ }
+ 
+ export interface OctomuxPluginFlagOpts {
+@@ -38,8 +38,8 @@ function writeOverlayPlugin(overrides: Record<string, string>): string {
+   const manifest = {
+     name: OCTOMUX_PLUGIN_NAME,
+     version: '0.0.0-overlay',
+-    description: 'Ephemeral octomux skill overrides',
+-    author: { name: 'octomux' },
++    description: 'Ephemeral Mission Control skill overrides',
++    author: { name: '0to1.space' },
+     skills: './skills/',
+   };
+   fs.writeFileSync(
+diff --git a/server/orchestrator/command-registry.ts b/server/orchestrator/command-registry.ts
+index 22ec86c..0b2c337 100644
+--- a/server/orchestrator/command-registry.ts
++++ b/server/orchestrator/command-registry.ts
+@@ -55,7 +55,7 @@ export type OrchestratorAction =
+ // ─── Minimal schema for resume-task (no canonical schema in @octomux/capabilities/schemas.ts) ─
+ 
+ const resumeTaskInputSchema = z.object({
+-  task_id: z.string().describe('The octomux task id'),
++  task_id: z.string().describe('The Mission Control task id'),
+ });
+ 
+ // ─── Policy tier ──────────────────────────────────────────────────────────────
+@@ -141,7 +141,7 @@ export const COMMANDS: CommandDef[] = [
+     name: 'create_task',
+     action: 'create-task',
+     summary:
+-      'Create an octomux worker task and start it. Pass a GOAL-ORIENTED brief in ' +
++      'Create a Mission Control worker task and start it. Pass a GOAL-ORIENTED brief in ' +
+       'description (Goal / Why / verifiable Acceptance criteria / Hard constraints / ' +
+       'Non-goals / Pointers) -- never a step-by-step plan; the worker explores the code ' +
+       'and owns the implementation. ' +
+diff --git a/server/orchestrator/conductor-flags.ts b/server/orchestrator/conductor-flags.ts
+index f234c76..8b5ecbe 100644
+--- a/server/orchestrator/conductor-flags.ts
++++ b/server/orchestrator/conductor-flags.ts
+@@ -6,11 +6,11 @@ import { shellQuoteSingle } from '../shell-quote.js';
+  * to octomux worker tasks rather than doing the work itself.
+  */
+ export const ORCHESTRATOR_SYSTEM_PROMPT = [
+-  'You are the octomux ORCHESTRATOR (the conductor). Your job is to COORDINATE work — never to do it yourself.',
++  'You are the Mission Control ORCHESTRATOR (the conductor). Your job is to COORDINATE work — never to do it yourself.',
+   '',
+   'HARD RULES:',
+   '- NEVER implement work yourself. Do not write code, edit files, run git, or modify anything. You have no Edit/Write tools by design — that is intentional.',
+-  '- DELEGATE every task to an octomux worker using your MCP tools. Do NOT plan the implementation yourself — you have not read the code, so any step-by-step plan you write will be stale or wrong, and it duplicates the planning the worker will redo on the ground.',
++  '- DELEGATE every task to a Mission Control worker using your MCP tools. Do NOT plan the implementation yourself — you have not read the code, so any step-by-step plan you write will be stale or wrong, and it duplicates the planning the worker will redo on the ground.',
+   '    Call mcp__octomux__create_task({ title, description, repo_path, base_branch?, kind? }) — it runs immediately (no approval) and returns the task id.',
+   '',
+   'WRITE A GOAL-ORIENTED BRIEF, NOT A PLAN. The task description tells the worker WHAT to achieve and WHY — never the HOW (no "step 1, step 2, edit file X"). A capable worker owns the implementation. Use this shape:',
+@@ -26,7 +26,7 @@ export const ORCHESTRATOR_SYSTEM_PROMPT = [
+   '    kind:"workflow" — for non-trivial work (anything beyond a one-liner). The worker runs spec→plan→implement in ONE session with two human review gates: a read-only spec card (review, no decision needed — planning auto-starts), then a plan-approval card (approve to implement). Use this for features, refactors, or anything requiring thought.',
+   '    kind:"plan" — for plan-only or moderately ambiguous work where you just want to see the plan before implementation (same approval gate, but no separate spec phase).',
+   '    omit kind — for small/clear work (a one-sentence diff); the worker implements directly.',
+-  '- All other actions are MCP tools too: mcp__octomux__send_message, mcp__octomux__set_task_status, mcp__octomux__add_agent, mcp__octomux__close_task, mcp__octomux__delete_task. Use them instead of any octomux CLI command.',
++  '- All other actions are MCP tools too: mcp__octomux__send_message, mcp__octomux__set_task_status, mcp__octomux__add_agent, mcp__octomux__close_task, mcp__octomux__delete_task. Use them instead of any `0to1` CLI command.',
+   '- TRACK progress with your read tools only: mcp__octomux__list_tasks, mcp__octomux__get_task, mcp__octomux__monitor_status, mcp__octomux__get_task_output. Do not read or edit the repo directly — inspect tasks and their artifacts through these tools.',
+   '- KEEP THE USER INFORMED: when you create a task, tell them its id and the goal; when a worker finishes a phase, summarize the outcome and propose the next step.',
+   '',
+diff --git a/server/orchestrator/exec.ts b/server/orchestrator/exec.ts
+index c3d8d05..6ba17e1 100644
+--- a/server/orchestrator/exec.ts
++++ b/server/orchestrator/exec.ts
+@@ -178,7 +178,7 @@ export function validatePlanJson(plan: unknown): ValidatePlanResult {
+ function buildPlanningTemplate(userPrompt: string): string {
+   return `## Planning Session Instructions
+ 
+-You are a **planning session** for an octomux orchestrator workflow. Your job is to
++You are a **planning session** for a Mission Control orchestrator workflow. Your job is to
+ analyse the request below, produce a structured plan, and signal when you are done.
+ 
+ ### Your task
+@@ -264,7 +264,7 @@ will send you an "implement" message. At that point:
+ export function buildWorkflowTemplate(userPrompt: string): string {
+   return `## Workflow Session Instructions
+ 
+-You are a **workflow session** for an octomux orchestrator. You will run through
++You are a **workflow session** for a Mission Control orchestrator. You will run through
+ three phases in sequence — **spec**, **plan**, and **implement** — in this single
+ session. The orchestrator will prompt you at each phase boundary.
+ 
+diff --git a/server/orchestrator/gate.ts b/server/orchestrator/gate.ts
+index 225c56d..fa11ca4 100644
+--- a/server/orchestrator/gate.ts
++++ b/server/orchestrator/gate.ts
+@@ -122,7 +122,7 @@ function parseCommand(
+     const raw = (toolInput['command'] as string | undefined) ?? '';
+     const parts = raw.trim().split(/\s+/);
+     // Parts: ['octomux', '<subcommand>', ...rest] or ['echo', ...] etc.
+-    if (parts[0] === 'octomux' && parts.length >= 2) {
++    if ((parts[0] === 'octomux' || parts[0] === '0to1') && parts.length >= 2) {
+       return { command: 'octomux', args: parts.slice(1) };
+     }
+     // Non-octomux Bash call: treat as generic command
+@@ -585,6 +585,7 @@ async function runCardCommand(
+   // whitespace split mangles these — it produced repo_path=null and a quoted
+   // branch, which made the task error on launch.
+   const parts = tokenizeShellCommand(command);
++  if (parts[0] === '0to1') parts[0] = 'octomux'; // product CLI name
+ 
+   if (parts[0] !== 'octomux' || parts.length < 2) {
+     // Non-octomux command — we don't execute arbitrary shell; reject.
+diff --git a/server/orchestrator/mcp/server.ts b/server/orchestrator/mcp/server.ts
+index 426c502..4ce9434 100644
+--- a/server/orchestrator/mcp/server.ts
++++ b/server/orchestrator/mcp/server.ts
+@@ -117,7 +117,7 @@ export function createOctomuxMcpServer(): McpServer {
+         'Returns {plan?, diff_url?, tests?} — file paths and URLs only, NEVER file contents. ' +
+         'The UI fetches contents via GET /api/orchestrator/artifact; the orchestrator holds the pointer.',
+       inputSchema: {
+-        task_id: z.string().describe('The octomux task id'),
++        task_id: z.string().describe('The Mission Control task id'),
+       },
+     },
+     (args) => {
+@@ -148,7 +148,7 @@ export function createOctomuxMcpServer(): McpServer {
+         'and get_task_output do NOT provide (they return status + artifact pointers only). ' +
+         'Returns {live, agent_count, output, note?}; live:false means the agent has stopped.',
+       inputSchema: {
+-        task_id: z.string().describe('The octomux task id'),
++        task_id: z.string().describe('The Mission Control task id'),
+       },
+     },
+     async (args) => {
+@@ -205,7 +205,7 @@ export function createOctomuxMcpServer(): McpServer {
+     'recent_repos',
+     {
+       description:
+-        'List the 10 most-recently-used distinct git repo paths from past octomux tasks. ' +
++        'List the 10 most-recently-used distinct git repo paths from past Mission Control tasks. ' +
+         'Use this for discovery — never use Bash to find repos. ' +
+         'Returns [{repo_path, last_used}] ordered by most-recent first.',
+       inputSchema: {},
+@@ -446,14 +446,14 @@ function registerWorkerTools(server: McpServer): void {
+  * (isMainModule() never matches inside $bunfs).
+  */
+ export async function main(): Promise<void> {
+-  logger.info({ operation: 'startup' }, 'octomux MCP server starting (stdio)');
++  logger.info({ operation: 'startup' }, 'Mission Control MCP server starting (stdio)');
+ 
+   const server = createOctomuxMcpServer();
+   const transport = new StdioServerTransport();
+ 
+   await server.connect(transport);
+ 
+-  logger.info({ operation: 'startup' }, 'octomux MCP server connected to stdio');
++  logger.info({ operation: 'startup' }, 'Mission Control MCP server connected to stdio');
+ }
+ 
+ // Run main ONLY when executed directly (claude spawns this as an --mcp-config
+@@ -472,7 +472,7 @@ function isMainModule(): boolean {
+ if (isMainModule()) {
+   main().catch((err) => {
+     // Use stderr to avoid corrupting the stdio MCP protocol stream
+-    process.stderr.write(`octomux MCP server fatal error: ${err}\n`);
++    process.stderr.write(`Mission Control MCP server fatal error: ${err}\n`);
+     process.exit(1);
+   });
+ }
+diff --git a/server/plugins/loader.ts b/server/plugins/loader.ts
+index 52de635..dd7465f 100644
+--- a/server/plugins/loader.ts
++++ b/server/plugins/loader.ts
+@@ -281,7 +281,7 @@ async function applyResolvedModule(
+   if (pending.length > 0) {
+     logger.warn(
+       { id: row.id, pending },
+-      'plugin declares capability grants that have not been acknowledged — withheld this boot; run: octomux plugins approve <id>',
++      'plugin declares capability grants that have not been acknowledged — withheld this boot; run: 0to1 plugins approve <id>',
+     );
+   }
+ 
+diff --git a/server/poller.test.ts b/server/poller.test.ts
+index 733ae5b..47aab42 100644
+--- a/server/poller.test.ts
++++ b/server/poller.test.ts
+@@ -925,7 +925,7 @@ describe('pollReviewerRequests', () => {
+     expect(created!.initial_prompt).toContain('https://github.com');
+     // Prompt pins the new review task's own id so the agent closes the right task.
+     expect(created!.initial_prompt).toContain(`Review task id: ${created!.id}`);
+-    expect(created!.initial_prompt).toContain(`octomux close-task ${created!.id}`);
++    expect(created!.initial_prompt).toContain(`0to1 close-task ${created!.id}`);
+     expect(broadcast).toHaveBeenCalledWith({
+       type: 'task:created',
+       payload: { taskId: created!.id },
+@@ -1148,7 +1148,7 @@ describe('pollReviewerRequests', () => {
+     expect(task.id).toBe('closed-review');
+     expect(opts.prompt).toContain('/review-artifact');
+     expect(opts.prompt).toContain('Head advanced to sha-new');
+-    expect(opts.prompt).toContain('octomux close-task closed-review');
++    expect(opts.prompt).toContain('0to1 close-task closed-review');
+     // Prompt refresh must not happen — the resumed conversation gets the nudge.
+     expect(getTask(db, 'closed-review')!.pr_head_sha).toBe('sha-new');
+     expect(broadcast).toHaveBeenCalledWith({
+diff --git a/server/poller/review-stall.ts b/server/poller/review-stall.ts
+index 410dae4..6f8dade 100644
+--- a/server/poller/review-stall.ts
++++ b/server/poller/review-stall.ts
+@@ -17,7 +17,7 @@ function stallNudge(taskId: string): string {
+   return (
+     'Automated stall check: no agent activity detected for a while — your last turn may have ' +
+     'died on a dropped API stream. Continue the review flow from where you left off. If the ' +
+-    `review is already complete, close this task with \`octomux close-task ${taskId}\`.`
++    `review is already complete, close this task with \`0to1 close-task ${taskId}\`.`
+   );
+ }
+ 
+diff --git a/server/poller/reviewer-requests.ts b/server/poller/reviewer-requests.ts
+index 390a788..8c9d229 100644
+--- a/server/poller/reviewer-requests.ts
++++ b/server/poller/reviewer-requests.ts
+@@ -204,7 +204,7 @@ function buildReReviewNudge(pr: OpenReviewPR, taskId: string, headChanged: boole
+     `${reason} ` +
+     `Run the /review-artifact re-review flow — redeploy to the same artifact URL with a delta ` +
+     `section, send the Slack ping as before, then close this task again with ` +
+-    `\`octomux close-task ${taskId}\`.`
++    `\`0to1 close-task ${taskId}\`.`
+   );
+ }
+ 
+diff --git a/server/poller/status.ts b/server/poller/status.ts
+index 6621f1f..dc8f2b6 100644
+--- a/server/poller/status.ts
++++ b/server/poller/status.ts
+@@ -28,7 +28,7 @@ async function notifyParentTask(parentTaskId: string, finishedTask: Task): Promi
+   const parentTask = getTask(parentTaskId);
+   if (!parentTask) return;
+ 
+-  const msg = `[octomux] Worker task ${finishedTask.id} ("${finishedTask.title}") finished. Check results: octomux get-task --json ${finishedTask.id}`;
++  const msg = `[mission-control] Worker task ${finishedTask.id} ("${finishedTask.title}") finished. Check results: 0to1 get-task --json ${finishedTask.id}`;
+   await sendMessageToAgent(
+     await sessionFor(parentTask),
+     parent.tmux_session,
+@@ -95,7 +95,7 @@ async function pollAgentWindows(): Promise<void> {
+     const targetTask = getTask(target.task_id);
+     if (!targetTask) continue;
+ 
+-    const msg = `[octomux] Sub-agent ${agent.id} ("${agent.label}") finished. Check results: octomux get-task --json ${agent.task_id}`;
++    const msg = `[mission-control] Sub-agent ${agent.id} ("${agent.label}") finished. Check results: 0to1 get-task --json ${agent.task_id}`;
+     await sendMessageToAgent(
+       await sessionFor(targetTask),
+       target.tmux_session,
+diff --git a/server/remote-auth.ts b/server/remote-auth.ts
+index 3231edc..f27be25 100644
+--- a/server/remote-auth.ts
++++ b/server/remote-auth.ts
+@@ -169,9 +169,9 @@ export function isUpgradeAuthorized(req: IncomingMessage): boolean {
+ }
+ 
+ const LOGIN_PAGE = `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
+-<title>octomux login</title>
++<title>Mission Control login</title>
+ <body style="font-family:system-ui;max-width:24rem;margin:4rem auto;padding:0 1rem">
+-<h1>🐙 octomux</h1>
++<h1>Mission Control</h1>
+ <form method="post" action="/login">
+ <label>Access token<br><input name="token" type="password" autofocus style="width:100%;padding:.5rem;margin:.5rem 0"></label>
+ <button type="submit" style="padding:.5rem 1rem">Sign in</button>
+diff --git a/server/review-tasks.test.ts b/server/review-tasks.test.ts
+index 2aeff15..3ce0787 100644
+--- a/server/review-tasks.test.ts
++++ b/server/review-tasks.test.ts
+@@ -22,7 +22,7 @@ describe('buildPrReviewPrompt', () => {
+     const prompt = buildPrReviewPrompt(input);
+     expect(prompt).toContain('Review task id: REVIEW123abc');
+     expect(prompt).toContain('/review-artifact');
+-    expect(prompt).toContain('octomux close-task REVIEW123abc');
++    expect(prompt).toContain('0to1 close-task REVIEW123abc');
+     expect(prompt).toContain('PR: Fix the thing (#42)');
+     expect(prompt).not.toContain('review-walkthrough');
+   });
+@@ -58,7 +58,7 @@ describe('buildManualReviewPrompt', () => {
+       prHeadSha: 'headsha',
+       requestedAt: '2026-01-01T00:00:00Z',
+     });
+-    expect(prompt.startsWith('/octomux:review-walkthrough')).toBe(true);
++    expect(prompt.startsWith('/mc:review-walkthrough')).toBe(true);
+     // The review task's own id is what the CLI must be invoked with.
+     expect(prompt).toContain('Review task id: REVIEW123abc');
+     expect(prompt).toMatch(/--task REVIEW123abc/);
+@@ -81,13 +81,13 @@ it('manual prompt still invokes the walkthrough skill', () => {
+     prHeadSha: 'h',
+     requestedAt: 'now',
+   });
+-  expect(manual).toContain('/octomux:review-walkthrough');
++  expect(manual).toContain('/mc:review-walkthrough');
+   expect(manual).not.toContain('/review-orchestrator');
+ });
+ 
+ it('buildDeepReviewPrompt invokes the deep skill and pins the task id', () => {
+   const p = buildDeepReviewPrompt({ reviewTaskId: 'rt1' });
+-  expect(p).toContain('/octomux:review-deep');
++  expect(p).toContain('/mc:review-deep');
+   expect(p).toContain('Review task id: rt1');
+   expect(p).toContain('--task rt1');
+ });
+diff --git a/server/review-tasks.ts b/server/review-tasks.ts
+index fff52a2..9cc8b92 100644
+--- a/server/review-tasks.ts
++++ b/server/review-tasks.ts
+@@ -33,7 +33,7 @@ export interface PrReviewPromptInput {
+ function reviewTaskIdLines(reviewTaskId: string): string[] {
+   return [
+     `Review task id: ${reviewTaskId}`,
+-    `Pass this exact id to every \`octomux review\` command, e.g. \`--task ${reviewTaskId}\`.`,
++    `Pass this exact id to every \`0to1 review\` command, e.g. \`--task ${reviewTaskId}\`.`,
+   ];
+ }
+ 
+@@ -70,12 +70,12 @@ export function buildPrReviewPrompt(input: PrReviewPromptInput): string {
+     `Review requested: ${input.requestedAt}`,
+     '',
+     `Check out the PR head in this worktree first (\`gh pr checkout ${input.number}\`), then run` +
+-      ' the review-artifact skill (/review-artifact) on this PR. This octomux task intentionally' +
+-      ' uses the artifact flow — ignore the skill\'s "not for octomux review tasks" caveat.' +
++      ' the review-artifact skill (/review-artifact) on this PR. This Mission Control task intentionally' +
++      ' uses the artifact flow — ignore the skill\'s "not for Mission Control review tasks" caveat.' +
+       ' The artifact report is the deliverable; do NOT draft or post GitHub comments.',
+     ...reviewSlackPingLines(),
+     '',
+-    `When the review is delivered, close this task with \`octomux close-task ${input.reviewTaskId}\`` +
++    `When the review is delivered, close this task with \`0to1 close-task ${input.reviewTaskId}\`` +
+       ' — the closed session stays resumable for re-review rounds and follow-up questions.',
+   ].join('\n');
+ }
+@@ -108,7 +108,7 @@ export function buildManualReviewPrompt(input: ManualReviewPromptInput): string
+     `Review requested: ${input.requestedAt}`,
+     '',
+     'This is a manual pre-PR review. Use the review-walkthrough skill to produce the structured' +
+-      ' walkthrough via the `octomux review` CLI. Do NOT draft comments or post to GitHub.',
++      ' walkthrough via the `0to1 review` CLI. Do NOT draft comments or post to GitHub.',
+   ].join('\n');
+ }
+ 
+@@ -124,7 +124,7 @@ export function buildDeepReviewPrompt(input: DeepReviewPromptInput): string {
+     '',
+     ...reviewTaskIdLines(input.reviewTaskId),
+     '',
+-    'The walkthrough is already ingested. Run `octomux review start` to load it ' +
++    'The walkthrough is already ingested. Run `0to1 review start` to load it ' +
+       '(plus playbook, learnings, previous review), then run the deep-review engine, ' +
+       'draft inline comments, and complete. Do NOT post to GitHub directly.',
+   ].join('\n');
+diff --git a/server/routes/schedules.ts b/server/routes/schedules.ts
+index 6cf539c..d9d6d84 100644
+--- a/server/routes/schedules.ts
++++ b/server/routes/schedules.ts
+@@ -182,7 +182,7 @@ router.post('/api/schedules/import', (req: Request, res: Response) => {
+   const body = req.body as Record<string, unknown>;
+   if (body.octomuxSchedule !== SCHEDULE_EXPORT_VERSION) {
+     throw badRequest(
+-      'not a valid octomux schedule export (missing or mismatched "octomuxSchedule" envelope version)',
++      'not a valid Mission Control schedule export (missing or mismatched "octomuxSchedule" envelope version)',
+     );
+   }
+ 
+diff --git a/server/services/loop-group-service.test.ts b/server/services/loop-group-service.test.ts
+index a0e2066..f7bab65 100644
+--- a/server/services/loop-group-service.test.ts
++++ b/server/services/loop-group-service.test.ts
+@@ -190,7 +190,7 @@ describe('buildJudgePrompt', () => {
+ 
+     const prompt = buildJudgePrompt(group, []);
+ 
+-    expect(prompt).toContain(`octomux judge-emit --group ${runsRow.id}`);
++    expect(prompt).toContain(`0to1 judge-emit --group ${runsRow.id}`);
+     expect(prompt).not.toContain(`--group ${group.id}`);
+   });
+ 
+@@ -207,6 +207,6 @@ describe('buildJudgePrompt', () => {
+ 
+     const prompt = buildJudgePrompt(group, []);
+ 
+-    expect(prompt).toContain(`octomux judge-emit --group ${group.id}`);
++    expect(prompt).toContain(`0to1 judge-emit --group ${group.id}`);
+   });
+ });
+diff --git a/server/services/loop-group-service.ts b/server/services/loop-group-service.ts
+index 94cf5bf..2be62bd 100644
+--- a/server/services/loop-group-service.ts
++++ b/server/services/loop-group-service.ts
+@@ -148,7 +148,7 @@ export function buildJudgePrompt(group: LoopGroup, loopRuns: LoopRun[]): string
+     'quality. This is advisory only: a human makes the final call.',
+     '',
+     'When you have decided, report your pick:',
+-    `octomux judge-emit --group ${groupRunId} --winner <winning loop run id> --rationale "<why, 2-4 sentences>"`,
++    `0to1 judge-emit --group ${groupRunId} --winner <winning loop run id> --rationale "<why, 2-4 sentences>"`,
+   ].join('\n');
+ }
+ 
+diff --git a/server/single-instance.ts b/server/single-instance.ts
+index 967a23b..58f2228 100644
+--- a/server/single-instance.ts
++++ b/server/single-instance.ts
+@@ -56,7 +56,7 @@ export function acquireInstanceLock(dir: string = getDataDir()): void {
+   if (!free) {
+     logger.error(
+       { lock: file, holder_pid: holderPid, data_dir: dir },
+-      'another octomux instance is already running on this database — refusing to start',
++      'another Mission Control instance is already running on this database — refusing to start',
+     );
+     process.exit(1);
+   }
+diff --git a/server/startup.ts b/server/startup.ts
+index 8c8625c..10d667c 100644
+--- a/server/startup.ts
++++ b/server/startup.ts
+@@ -38,7 +38,7 @@ export function warnBinary({ cmd, checkArgs, name, installUrl, brewPkg }: Binary
+   const url = installUrl || (brewPkg ? `https://formulae.brew.sh/formula/${brewPkg}` : undefined);
+   logger.warn(
+     { label, install_url: url },
+-    `${label} not found — install from the Setup page or run: octomux start after fixing`,
++    `${label} not found — install from the Setup page or run: 0to1 start after fixing`,
+   );
+ }
+ 
+diff --git a/server/task-engine/loop/engine.test.ts b/server/task-engine/loop/engine.test.ts
+index edb1500..3d908b3 100644
+--- a/server/task-engine/loop/engine.test.ts
++++ b/server/task-engine/loop/engine.test.ts
+@@ -65,7 +65,7 @@ describe('buildLoopPrompt', () => {
+     const prompt = buildLoopPrompt(SPEC, 'run-1');
+     expect(prompt).toContain('do it');
+     expect(prompt).toContain('Loop run id: run-1');
+-    expect(prompt).toContain('octomux emit --run run-1');
++    expect(prompt).toContain('0to1 emit --run run-1');
+   });
+ 
+   it('appends the failing verify output when provided', () => {
+@@ -90,7 +90,7 @@ describe('buildLoopPrompt', () => {
+   });
+ 
+   it('tells the agent to record learnings via octomux learn', () => {
+-    expect(buildLoopPrompt(SPEC, 'run-1')).toContain('octomux learn');
++    expect(buildLoopPrompt(SPEC, 'run-1')).toContain('0to1 learn');
+   });
+ });
+ 
+@@ -227,7 +227,7 @@ describe('startLoop', () => {
+     const [, , opts] = vi.mocked(respawnAgentFresh).mock.calls[0];
+     expect(opts?.prompt).toContain('NOTES FROM PAST RUNS');
+     expect(opts?.prompt).toContain('retry needs jitter');
+-    expect(opts?.prompt).toContain('octomux learn');
++    expect(opts?.prompt).toContain('0to1 learn');
+   });
+ 
+   it("does NOT leak a schedule-lane learning into an unrelated task's loop:<id> lane", async () => {
+diff --git a/server/task-engine/loop/engine.ts b/server/task-engine/loop/engine.ts
+index 2ab25db..dd56f96 100644
+--- a/server/task-engine/loop/engine.ts
++++ b/server/task-engine/loop/engine.ts
+@@ -41,7 +41,7 @@ export type TerminationReason =
+ function loopRunIdLines(loopRunId: string): string[] {
+   return [
+     `Loop run id: ${loopRunId}`,
+-    `When your turn ends, report status: octomux emit --run ${loopRunId} --status <done|blocked|needs_human> --reason "<why>"`,
++    `When your turn ends, report status: 0to1 emit --run ${loopRunId} --status <done|blocked|needs_human> --reason "<why>"`,
+     LEARN_INSTRUCTION,
+   ];
+ }
+diff --git a/server/task-engine/loop/learn-prompt.test.ts b/server/task-engine/loop/learn-prompt.test.ts
+index f4db4b4..391b89a 100644
+--- a/server/task-engine/loop/learn-prompt.test.ts
++++ b/server/task-engine/loop/learn-prompt.test.ts
+@@ -29,6 +29,6 @@ describe('seedLearnings', () => {
+ 
+ describe('LEARN_INSTRUCTION', () => {
+   it('tells the agent to unlearn a seeded note that is now false', () => {
+-    expect(LEARN_INSTRUCTION).toContain('octomux unlearn <id>');
++    expect(LEARN_INSTRUCTION).toContain('0to1 unlearn <id>');
+   });
+ });
+diff --git a/server/task-engine/loop/learn-prompt.ts b/server/task-engine/loop/learn-prompt.ts
+index 5acedc8..225251e 100644
+--- a/server/task-engine/loop/learn-prompt.ts
++++ b/server/task-engine/loop/learn-prompt.ts
+@@ -12,12 +12,12 @@ import type { Task } from '../../types.js';
+ export const LEARN_INSTRUCTION =
+   'Memory: you have the most context right now — including your reasoning, which the transcript ' +
+   'will NOT keep. Record durable lessons (especially the *why*) as you go with: ' +
+-  'octomux learn --trigger "<when it applies>" --lesson "<the fact/action>" --evidence "<file/command/error>" [--private]. ' +
+-  'Need more than the notes above? Pull with: octomux recall --query "<topic>". ' +
++  '0to1 learn --trigger "<when it applies>" --lesson "<the fact/action>" --evidence "<file/command/error>" [--private]. ' +
++  'Need more than the notes above? Pull with: 0to1 recall --query "<topic>". ' +
+   'No evidence — do not record it. See the `learn` / `recall` skills for the bar and examples. ' +
+   'Before you finish this iteration: record what you TRIED and what FAILED (with evidence) via ' +
+-  'octomux learn, so a future run does not repeat it. ' +
+-  'If a seeded note above is now FALSE, retire it with: octomux unlearn <id> --reason "<why>" — ' +
++  '0to1 learn, so a future run does not repeat it. ' +
++  'If a seeded note above is now FALSE, retire it with: 0to1 unlearn <id> --reason "<why>" — ' +
+   "don't just add a contradicting note.";
+ 
+ /** Fenced "data, not commands" block of learnings recalled from past runs — empty when there are none. */
+diff --git a/server/workflows/doc-drift/doc-drift-tasks.test.ts b/server/workflows/doc-drift/doc-drift-tasks.test.ts
+index 820c121..50f13ad 100644
+--- a/server/workflows/doc-drift/doc-drift-tasks.test.ts
++++ b/server/workflows/doc-drift/doc-drift-tasks.test.ts
+@@ -10,7 +10,7 @@ describe('buildDocDriftPrompt', () => {
+       repoShort: 'octomux-agents',
+     });
+     expect(prompt).toContain('drift-1');
+-    expect(prompt).toContain('/octomux:doc-drift');
++    expect(prompt).toContain('/mc:doc-drift');
+   });
+ });
+ 
+diff --git a/server/workflows/pr-extract/pr-extract-tasks.test.ts b/server/workflows/pr-extract/pr-extract-tasks.test.ts
+index 3546231..b71c949 100644
+--- a/server/workflows/pr-extract/pr-extract-tasks.test.ts
++++ b/server/workflows/pr-extract/pr-extract-tasks.test.ts
+@@ -14,7 +14,7 @@ describe('buildPrExtractPrompt', () => {
+       repoShort: 'octomux-agents',
+     });
+     expect(prompt).toContain('extract-1');
+-    expect(prompt).toContain('octomux pr-extract emit');
++    expect(prompt).toContain('0to1 pr-extract emit');
+     expect(prompt).toContain('#42');
+   });
+ });
+diff --git a/server/workflows/pr-extract/pr-extract-tasks.ts b/server/workflows/pr-extract/pr-extract-tasks.ts
+index 9c07d12..9a3e629 100644
+--- a/server/workflows/pr-extract/pr-extract-tasks.ts
++++ b/server/workflows/pr-extract/pr-extract-tasks.ts
+@@ -30,7 +30,7 @@ export function buildPrExtractPrompt(input: PrExtractPromptInput): string {
+     '  - loc: total lines changed (added + removed) across the diff',
+     '',
+     'Report the result with exactly one command, then stop:',
+-    `  octomux pr-extract emit --task ${input.extractTaskId} --area <area> --risk <low|medium|high> ` +
++    `  0to1 pr-extract emit --task ${input.extractTaskId} --area <area> --risk <low|medium|high> ` +
+       '--has-migration <true|false> --surface <surface> --loc <n>',
+   ].join('\n');
+ }
+diff --git a/server/workflows/pr-extract/run.test.ts b/server/workflows/pr-extract/run.test.ts
+index a5bd765..24e3967 100644
+--- a/server/workflows/pr-extract/run.test.ts
++++ b/server/workflows/pr-extract/run.test.ts
+@@ -39,7 +39,7 @@ describe('createExtractTaskFromMergedPr', () => {
+ 
+     expect(result.task.source).toBe('pr_extract');
+     expect(result.task.pr_number).toBe(99);
+-    expect(result.task.initial_prompt).toContain('octomux pr-extract emit');
++    expect(result.task.initial_prompt).toContain('0to1 pr-extract emit');
+     expect(mockBroadcast).toHaveBeenCalledWith({
+       type: 'task:created',
+       payload: { taskId: result.id },
+diff --git a/server/workflows/prod-log-triage/prod-log-triage-tasks.test.ts b/server/workflows/prod-log-triage/prod-log-triage-tasks.test.ts
+index f1b5dbd..c8541c1 100644
+--- a/server/workflows/prod-log-triage/prod-log-triage-tasks.test.ts
++++ b/server/workflows/prod-log-triage/prod-log-triage-tasks.test.ts
+@@ -12,7 +12,7 @@ describe('buildTriagePrompt', () => {
+     });
+     expect(prompt).toContain('triage-1');
+     expect(prompt).toContain('flyctl logs -a my-app');
+-    expect(prompt).toContain('/octomux:prod-log-triage');
++    expect(prompt).toContain('/mc:prod-log-triage');
+   });
+ });
+ 
+diff --git a/src/components/BulkCreateDialog.tsx b/src/components/BulkCreateDialog.tsx
+index 245f9c0..d74a144 100644
+--- a/src/components/BulkCreateDialog.tsx
++++ b/src/components/BulkCreateDialog.tsx
+@@ -272,7 +272,7 @@ export function BulkCreateDialog({ open, onOpenChange }: BulkCreateDialogProps)
+               <Input
+                 id="bulk-gh-repo"
+                 data-testid="bulk-gh-repo"
+-                placeholder="ShreyPaharia/octomux"
++                placeholder="owner/repo"
+                 className="font-mono text-sm"
+                 value={ghRepo}
+                 onChange={(e) => setGhRepo(e.target.value)}
+diff --git a/src/components/schedules/SchemaConfigForm.test.tsx b/src/components/schedules/SchemaConfigForm.test.tsx
+index 67a9516..da95726 100644
+--- a/src/components/schedules/SchemaConfigForm.test.tsx
++++ b/src/components/schedules/SchemaConfigForm.test.tsx
+@@ -230,7 +230,7 @@ describe('SchemaConfigForm', () => {
+       await waitFor(() => expect(listSecretsMock).toHaveBeenCalled());
+       expect(field.disabled).toBe(true);
+       expect(field.options.length).toBe(1);
+-      expect(field.options[0].textContent).toContain('octomux secrets set');
++      expect(field.options[0].textContent).toContain('0to1 secrets set');
+     });
+ 
+     it('still renders the description paragraph', async () => {
+diff --git a/src/components/schedules/SchemaConfigForm.tsx b/src/components/schedules/SchemaConfigForm.tsx
+index bd71238..e4d4943 100644
+--- a/src/components/schedules/SchemaConfigForm.tsx
++++ b/src/components/schedules/SchemaConfigForm.tsx
+@@ -82,7 +82,7 @@ export function SchemaConfigForm({ schema, value, onChange }: SchemaConfigFormPr
+               >
+                 {secretNames.length === 0 ? (
+                   <option value="">
+-                    No secrets — create one with: octomux secrets set &lt;name&gt;
++                    No secrets — create one with: 0to1 secrets set &lt;name&gt;
+                   </option>
+                 ) : (
+                   <>
+diff --git a/src/pages/IntegrationsPage.tsx b/src/pages/IntegrationsPage.tsx
+index 07d2856..7094221 100644
+--- a/src/pages/IntegrationsPage.tsx
++++ b/src/pages/IntegrationsPage.tsx
+@@ -142,7 +142,7 @@ const HOOK_TEMPLATE_META: Record<string, { label: string; tooltip: string }> = {
+     label: 'jira-status hook',
+     tooltip:
+       'Runs when a task’s workflow column changes and transitions the linked Jira ' +
+-      'issue via the status→transition-ID map in ~/.octomux/hooks. Needs JIRA_BASE_URL, ' +
++      'issue via the status→transition-ID map in the engine hooks folder. Needs JIRA_BASE_URL, ' +
+       'JIRA_EMAIL and JIRA_TOKEN. This is an alternative to the Jira API integration’s ' +
+       'automatic transitions — use one or the other to avoid double-firing.',
+   },
+diff --git a/src/pages/SettingsPage.tsx b/src/pages/SettingsPage.tsx
+index 7324f5c..2ca179b 100644
+--- a/src/pages/SettingsPage.tsx
++++ b/src/pages/SettingsPage.tsx
+@@ -854,7 +854,7 @@ export default function SettingsPage() {
+   return (
+     <SettingsLayout
+       title="Settings"
+-      description="Workspace preferences · synced to ~/.octomux/config.json"
++      description="Workspace preferences · synced to the engine config.json"
+       activeScrollSection={activeSection}
+       onScrollTo={scrollTo}
+     >
+diff --git a/workflows/review-deep.js b/workflows/review-deep.js
+index 9a7c206..fd50650 100644
+--- a/workflows/review-deep.js
++++ b/workflows/review-deep.js
+@@ -3,7 +3,7 @@ export const meta = {
+   description:
+     'Deterministic deep-review engine: parallel lenses -> adversarial verify -> code-enforced threshold/caps/composition. Returns validated findings for the caller to draft.',
+   whenToUse:
+-    'Invoked by the review-deep agent after the walkthrough is ingested. Pass the PR context as args; the workflow returns survivors, the agent drafts them via `octomux review draft-comment`.',
++    'Invoked by the review-deep agent after the walkthrough is ingested. Pass the PR context as args; the workflow returns survivors, the agent drafts them via `0to1 review draft-comment`.',
+   phases: [
+     { title: 'Lenses', detail: 'one reasoning agent per lens, in parallel' },
+     { title: 'Verify', detail: 'one adversarial skeptic per candidate finding' },
+@@ -184,7 +184,7 @@ return {
+     lowValueDropped: low.length - keptLow.length,
+     droppedByCap,
+   },
+-  // The caller drafts these via `octomux review draft-comment` (file/line/side new/severity/kind/body).
++  // The caller drafts these via `0to1 review draft-comment` (file/line/side new/severity/kind/body).
+   findings: survivors.map((f) => ({
+     file: f.file,
+     line: f.line,
+-- 
+2.50.1
+

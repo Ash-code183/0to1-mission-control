@@ -1,0 +1,17 @@
+{
+  "id": "crews-ops",
+  "title": "Ops crew skills",
+  "description": "Skills for daily work: plain-English reports, a verification gate, second-model review with Cursor, a five-advisor council, brand creation and GitHub workflow.",
+  "default": true,
+  "required": false,
+  "order": 40,
+  "requires": {
+    "secrets": [
+      {"name": "CURSOR_API_KEY", "scope": "core", "required": false,
+       "help": "Only for the dispatch-cursor skill (second-model review). Skip it if you do not use Cursor.",
+       "url": "https://cursor.com/dashboard"}
+    ],
+    "modules": ["core"]
+  },
+  "claude": {"skills": ["skills/*"]}
+}

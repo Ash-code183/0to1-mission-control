@@ -1,0 +1,23 @@
+name: release
+# Tag vX.Y.Z → build the engine for every platform and attach the binaries to the GitHub release.
+# install.sh / `0to1 setup` download mc-engine-<os>-<arch> from that release.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  engine:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build engine (all targets)
+        run: bash engine/build.sh --target all
+      - name: Upload release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --generate-notes
+          gh release upload "$GITHUB_REF_NAME" engine/dist/mc-engine-* --clobber

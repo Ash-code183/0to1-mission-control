@@ -1,0 +1,20 @@
+{
+  "id": "router",
+  "title": "Model router",
+  "description": "Pick a model per chat or task: your Claude account, another provider, or a private model.",
+  "default": true,
+  "required": false,
+  "order": 20,
+  "requires": {
+    "bins": [
+      {"name": "bash", "help": "bash is part of macOS and every Linux distribution"},
+      {"name": "claude", "help": "Install Claude Code: https://claude.com/claude-code"}
+    ],
+    "secrets": [],
+    "modules": ["core"]
+  },
+  "config": [],
+  "commands": ["cli.mjs", "cli-models.mjs"],
+  "setup": "setup.mjs",
+  "doctor": "doctor.mjs"
+}

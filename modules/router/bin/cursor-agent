@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# 0to1-router-shim (cursor-agent) — Mission Control shim. `0to1 setup` installs it in <home>/bin.
+# It puts the shared agent rule into the workspace before Cursor starts, and lets engine sessions
+# start without a trust or MCP approval dialog. Print-mode runs also log stderr to <home>/logs.
+
+SELF="${BASH_SOURCE[0]}"
+SELF_DIR="$(cd "$(dirname "$SELF")" && pwd)"
+if [ -z "${MC_HOME:-}" ]; then
+  if [ -f "$SELF_DIR/.mc-app" ]; then MC_HOME="$(dirname "$SELF_DIR")"; else MC_HOME="$HOME/.0to1"; fi
+fi
+if [ -z "${MC_APP:-}" ]; then
+  if [ -f "$SELF_DIR/.mc-app" ]; then MC_APP="$(cat "$SELF_DIR/.mc-app")"
+  else MC_APP="$(cd "$(dirname "$(readlink -f "$SELF" 2>/dev/null || echo "$SELF")")/../../.." 2>/dev/null && pwd)"; fi
+fi
+
+find_real() {
+  if [ -n "${MC_REAL_CURSOR_AGENT:-}" ] && [ -x "$MC_REAL_CURSOR_AGENT" ]; then printf '%s\n' "$MC_REAL_CURSOR_AGENT"; return 0; fi
+  local d c; local IFS=:
+  for d in $PATH; do
+    c="${d:-.}/cursor-agent"
+    [ -f "$c" ] && [ -x "$c" ] || continue
+    [ "$c" -ef "$SELF" ] && continue
+    head -c 200 "$c" 2>/dev/null | grep -aq '0to1-router-shim' && continue
+    printf '%s\n' "$c"; return 0
+  done
+  return 1
+}
+REAL="$(find_real)" || { echo "model router: cannot find the cursor-agent program on PATH." >&2; exit 2; }
+
+# Shared rule file: the user's own file wins, then any module that ships one.
+SRC=""
+for f in "$MC_HOME/cursor-rule.mdc" "$MC_APP"/modules/*/cursor-rule.mdc "$MC_APP"/modules/*/skills/*/cursor-rule.mdc; do
+  [ -f "$f" ] && { SRC="$f"; break; }
+done
+
+WS=""; prev=""
+for a in "$@"; do
+  [ "$prev" = "--workspace" ] && WS="$a"
+  case "$a" in --workspace=*) WS="${a#--workspace=}" ;; esac
+  prev="$a"
+done
+EXTRA=()
+if [ -n "$WS" ] && [ -d "$WS" ]; then
+  if [ -n "$SRC" ]; then
+    mkdir -p "$WS/.cursor/rules" && cp "$SRC" "$WS/.cursor/rules/mission-control.mdc"
+    # Keep the copied rule out of the repo's `git status`.
+    if CD=$(git -C "$WS" rev-parse --path-format=absolute --git-common-dir 2>/dev/null); then
+      mkdir -p "$CD/info"
+      grep -qxF '.cursor/rules/mission-control.mdc' "$CD/info/exclude" 2>/dev/null || echo '.cursor/rules/mission-control.mdc' >> "$CD/info/exclude"
+    fi
+  fi
+  case " $* " in *" --trust "*) ;; *) EXTRA+=(--trust) ;; esac
+  case " $* " in *" --approve-mcps "*) ;; *) EXTRA+=(--approve-mcps) ;; esac
+fi
+
+LOG="$MC_HOME/logs/cursor-agent.log"
+case " $* " in
+  *" -p "*|*" --print "*)
+    if mkdir -p "$(dirname "$LOG")" 2>/dev/null && printf '### %s\n' "$(date -u +%FT%TZ)" >> "$LOG" 2>/dev/null; then
+      exec 3>&1
+      "$REAL" "${EXTRA[@]}" "$@" 2>&1 >&3 | tee -a "$LOG" >&2
+      rc=${PIPESTATUS[0]}; exec 3>&-; exit "$rc"
+    fi ;;
+esac
+exec "$REAL" "${EXTRA[@]}" "$@"

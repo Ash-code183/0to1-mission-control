@@ -1,0 +1,7 @@
+{
+  "name": "mc-plugin-handoffs",
+  "version": "1.0.0",
+  "description": "Shows open handoffs in the dashboard and lets the human mark them done.",
+  "type": "module",
+  "main": "index.mjs"
+}

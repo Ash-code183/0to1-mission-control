@@ -1,0 +1,30 @@
+{
+  "id": "crews-video",
+  "title": "Video crew",
+  "description": "Ten agents that make short brand videos: concept, script, sound, motion graphics, AI shots, edit and review. Optional. Paid media APIs.",
+  "default": false,
+  "required": false,
+  "order": 45,
+  "requires": {
+    "bins": [
+      {"name": "git", "help": "brew install git / apt install git"},
+      {"name": "python3", "help": "brew install python / apt install python3 python3-venv"},
+      {"name": "curl", "help": "brew install curl / apt install curl"}
+    ],
+    "secrets": [
+      {"name": "VENICE_API_KEY", "scope": "models", "required": true,
+       "help": "One key covers image, video, voice, music and transcription. Private mode uses the same key.",
+       "url": "https://venice.ai/settings/api"},
+      {"name": "PEXELS_API_KEY", "scope": "tools", "required": false,
+       "help": "Optional. Free stock footage.", "url": "https://www.pexels.com/api/"},
+      {"name": "PIXABAY_API_KEY", "scope": "tools", "required": false,
+       "help": "Optional. Free stock footage.", "url": "https://pixabay.com/api/docs/"},
+      {"name": "GETXAPI_KEY", "scope": "tools", "required": false,
+       "help": "Optional. Paid fallback for post metrics on X.", "url": "https://getxapi.com"}
+    ],
+    "modules": ["core"]
+  },
+  "homeRoles": ["crews/video/agents/*.md"],
+  "setup": "setup.mjs",
+  "doctor": "doctor.mjs"
+}

@@ -1,0 +1,18 @@
+---
+description: Global agent rules for non-Claude agents (plain-English output + tool routing). Copy into .cursor/rules/ in a repo.
+alwaysApply: true
+---
+## Output for humans
+- Write prose to the human 80% of the way to ASD-STE100 (Simplified Technical English): short active sentences (max 20 words for steps, 25 for descriptions), one action per step, one term per concept, conclusion first.
+- Keep every fact and hedge. Never rewrite code, commands, paths, or quoted errors.
+- 3+ moving parts: add a diagram (mermaid/ASCII). Long or shared explanation: make an HTML page. Explainer video only on request.
+
+## Tool routing
+- Open websites, click, fill forms, screenshot: use the Playwright MCP tools if present.
+- Before saying done/fixed: run the tests or the command and show the output.
+- Web search: use `tavily_search` (search_depth basic; advanced only if basic is thin). Semantic search ("pages like X", code examples, companies): `web_search_exa` with numResults ≤ 5. Read a known URL: `tavily_extract` or `web_fetch_exa`. Library docs: context7 first. Avoid `tavily_crawl` / `tavily_map` / `tavily_research` unless the task asks. Max ~10 searches per task.
+
+## Handoff to the human
+- If the human must run, copy or paste anything (login, sudo, a secret command, form text), write a handoff note with `0to1 handoff new <topic>`. Header lines WHAT / WHY / FROM, then numbered steps, one command per line, no `$ ` prompt. Report only the file name.
+- Secrets: never print, paste or commit a key value. Never write a secret value in a handoff note.
+- Computer use and Claude in Chrome do not work on non-Claude models. Write a handoff note with the prompt for the human.

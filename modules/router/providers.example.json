@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "providers": {
+    "openrouter": {
+      "label": "OpenRouter",
+      "base_url": "https://openrouter.ai/api",
+      "key": "OPENROUTER_API_KEY",
+      "auth": "token",
+      "models": {
+        "deepseek": {"model": "deepseek/deepseek-chat", "label": "DeepSeek (OpenRouter)", "context": 128000},
+        "kimi": "moonshotai/kimi-k2"
+      },
+      "small_fast_model": "deepseek/deepseek-chat",
+      "passthrough": true
+    },
+    "mesh": {
+      "label": "Mesh API",
+      "base_url": "https://api.meshapi.ai",
+      "key": "MESH_API_KEY",
+      "auth": "token",
+      "models": {
+        "deepseek": "deepseek/deepseek-v4-pro",
+        "flash": "deepseek/deepseek-v4-flash",
+        "kimi": {"model": "moonshotai/kimi-k3", "label": "Kimi K3 (reads images)"}
+      },
+      "small_fast_model": "deepseek/deepseek-v4-flash",
+      "context": 1000000
+    },
+    "selfhosted": {
+      "label": "My own gateway",
+      "base_url": "http://127.0.0.1:4000",
+      "key": "SELFHOSTED_API_KEY",
+      "auth": "api-key",
+      "models": {
+        "main": {"model": "my-model", "context": 200000}
+      }
+    }
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "name": "@0to1/mission-control",
+  "version": "0.1.0",
+  "description": "Run a company of Claude Code agents on your own laptop or server: dashboard, agent crews, model router, private mode, handoffs, Telegram and ops.",
+  "license": "MIT",
+  "type": "module",
+  "homepage": "https://0to1.space",
+  "bin": {
+    "0to1": "cli/bin/0to1.mjs"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "test": "node --test cli/test/*.test.mjs modules/*/test/*.test.mjs modules/core/plugins/*/test/*.test.mjs",
+    "scrub": "bash scripts/scrub-check.sh",
+    "e2e": "bash scripts/e2e-docker.sh"
+  },
+  "files": [
+    "cli",
+    "modules",
+    "engine",
+    "docs",
+    "install.sh",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md"
+  ]
+}

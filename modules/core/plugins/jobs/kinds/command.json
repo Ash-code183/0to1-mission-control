@@ -1,0 +1,42 @@
+{
+  "kind": "command",
+  "displayName": "Job: run a repo script",
+  "execution": "session",
+  "prompt": "(unused) jobs:command runs the allow-listed script in config.script inside repo_path — no agent session is started.",
+  "config": {
+    "type": "object",
+    "properties": {
+      "script": {
+        "type": "string",
+        "title": "Script",
+        "description": "Executable inside the repo, relative path (e.g. bin/daily.sh). Letters, digits, . _ / - only; no leading /, no .., no shell.",
+        "pattern": "^(?!/)(?!.*\\.\\.)[A-Za-z0-9._/-]+$",
+        "default": "bin/daily.sh"
+      },
+      "args": {
+        "type": "string",
+        "title": "Arguments",
+        "description": "Space-separated, max 8 tokens of [A-Za-z0-9._=-] (e.g. --dry-run). Empty for none.",
+        "pattern": "^([A-Za-z0-9._=-]+( +[A-Za-z0-9._=-]+){0,7})?$",
+        "default": ""
+      },
+      "resultFile": {
+        "type": "string",
+        "title": "Result file",
+        "description": "Relative JSON file the script writes: {outcome: done|blocked|failed, summary, ...}. Shown on the run card.",
+        "pattern": "^((?!/)(?!.*\\.\\.)[A-Za-z0-9._/-]+)?$",
+        "default": "data/last-run.json"
+      },
+      "catchUp": {
+        "type": "boolean",
+        "title": "Catch up a missed run at boot",
+        "description": "If Mission Control was down during the due minute (within 24 h), run once at startup.",
+        "default": true
+      }
+    },
+    "required": [
+      "script"
+    ],
+    "additionalProperties": false
+  }
+}

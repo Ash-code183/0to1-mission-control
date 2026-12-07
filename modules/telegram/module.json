@@ -1,0 +1,29 @@
+{
+  "id": "telegram",
+  "title": "Telegram",
+  "description": "Run and watch your agents from Telegram: one topic per session, live progress, approve and reject buttons.",
+  "default": false,
+  "required": false,
+  "order": 60,
+  "requires": {
+    "bins": [
+      {"name": "node", "help": "Node.js 22.13 or newer: https://nodejs.org"},
+      {"name": "npm", "help": "npm comes with Node.js"},
+      {"name": "tmux", "help": "brew install tmux / apt install tmux"}
+    ],
+    "secrets": [
+      {"name": "TELEGRAM_BOT_TOKEN", "scope": "tools", "required": true,
+       "help": "Open @BotFather in Telegram, send /newbot, and copy the token it gives you", "url": "https://t.me/BotFather"}
+    ],
+    "modules": ["core"]
+  },
+  "config": [
+    {"key": "telegram.ownerId", "label": "Your Telegram user ID (a number)", "required": true,
+     "help": "Send any message to @userinfobot in Telegram. It replies with your ID."},
+    {"key": "telegram.groupId", "label": "Telegram group ID (starts with -100)", "required": true,
+     "help": "Make a group, turn on Topics, add your bot as admin with the Manage Topics right. Forward a group message to @userinfobot to see the ID, or open the group in web.telegram.org: the number in the address, with -100 in front."}
+  ],
+  "services": [{"name": "telegram", "exec": ["node", "run.mjs"], "cwd": ".", "envScopes": ["tools"]}],
+  "setup": "setup.mjs",
+  "doctor": "doctor.mjs"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "handoffs",
+  "title": "Handoffs",
+  "description": "When an agent needs you (a login, sudo, a CAPTCHA, a payment), it writes a short note with the exact steps. You see the notes in one place and mark them done.",
+  "default": true,
+  "required": false,
+  "order": 30,
+  "requires": { "modules": ["core"] },
+  "commands": ["cli.mjs"],
+  "plugins": [
+    { "id": "handoffs", "path": "plugin", "version": "1.0.0", "grants": ["http.route", "records.define", "records.write", "ui.panel", "ui.action"] }
+  ],
+  "claude": { "skills": ["claude/skills/*"], "rules": ["claude/rules/*.md"] },
+  "doctor": "doctor.mjs"
+}

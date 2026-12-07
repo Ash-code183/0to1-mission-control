@@ -1,0 +1,10 @@
+{
+  "name": "mc-plugin-jobs",
+  "version": "1.0.0",
+  "description": "Schedule kind jobs:command: runs an allow-listed script inside the schedule's folder from the Schedules tab (no shell, timeout kill, overlap guard, boot-time catch-up, run rows and a log).",
+  "type": "module",
+  "main": "index.mjs",
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  }
+}

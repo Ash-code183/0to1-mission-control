@@ -1,0 +1,20 @@
+{
+  "id": "tools",
+  "title": "Search and docs tools",
+  "description": "Gives agents web search (Tavily, Exa), current library docs (Context7) and a browser (Playwright).",
+  "default": true,
+  "required": false,
+  "order": 20,
+  "requires": {
+    "bins": [{"name": "npx", "help": "npx comes with Node.js. Install Node.js 22.13 or newer."}],
+    "secrets": [
+      {"name": "TAVILY_API_KEY", "scope": "tools", "required": false,
+       "help": "Web search for agents. The free plan gives 1,000 searches a month.", "url": "https://app.tavily.com"},
+      {"name": "EXA_API_KEY", "scope": "tools", "required": false,
+       "help": "Semantic web search for agents (pages like this one, code examples).", "url": "https://dashboard.exa.ai/api-keys"}
+    ],
+    "modules": ["core"]
+  },
+  "setup": "setup.mjs",
+  "doctor": "doctor.mjs"
+}

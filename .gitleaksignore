@@ -1,0 +1,4 @@
+# Reviewed false positives (prose mentioning credentials; a fake token in a redaction test). One fingerprint per finding.
+modules/core/plugins/jobs/test/job.test.mjs:generic-api-key:114
+modules/private/lib/launcher.mjs:generic-api-key:49
+modules/private/test/private.test.mjs:generic-api-key:314

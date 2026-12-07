@@ -1,0 +1,1036 @@
+From 9b7f72ccff5f81eb10a09f3d874170f2425edfde Mon Sep 17 00:00:00 2001
+From: 0to1 Mission Control <engine@0to1.space>
+Date: Fri, 16 Oct 2026 13:21:59 +0000
+Subject: [PATCH 2/4] feat(ui): Mission Control branding, chat rename, mobile
+ Chats tab
+
+- Brand the web UI as Mission Control (title, sidebar, footer, PWA meta).
+- viewport-fit=cover so safe-area padding works on iOS.
+- Chat 3-dot menu: Rename (sidebar, Chats page, chat header). Menu is
+  visible and finger-sized on touch screens; opaque so rows no longer
+  bleed through.
+- New /chats page + Chats tab in the mobile bottom nav (chats were
+  unreachable on phones). Chat header gets a back button on mobile.
+- Dialogs use a dark near-opaque surface for legibility.
+- Rename calls PATCH /api/p/chat-rename/chats/:id (chat-rename plugin).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ index.html                                    |  11 +-
+ src/App.tsx                                   |   2 +
+ src/components/MobileBottomNav.tsx            |  23 +++-
+ src/components/RenameChatDialog.tsx           | 119 +++++++++++++++++
+ .../integrations/JiraConfigForm.tsx           |   3 +-
+ src/components/sidebar/chat-row-menu.tsx      |  65 ++++++---
+ src/components/sidebar/chats-section.tsx      |  64 ++++-----
+ src/components/sidebar/footer.tsx             |   5 +-
+ src/components/sidebar/universal-sidebar.tsx  |   8 +-
+ src/components/ui/dialog.tsx                  |   2 +-
+ src/lib/api/taskApi.ts                        |   6 +
+ src/lib/brand.ts                              |   4 +
+ src/lib/use-attention-indicator.ts            |   3 +-
+ src/lib/use-chats.ts                          |  40 ++++++
+ src/pages/ChatPage.tsx                        | 100 ++++++++++++--
+ src/pages/ChatsPage.tsx                       | 126 ++++++++++++++++++
+ src/pages/IntegrationsPage.tsx                |   5 +-
+ src/pages/SettingsPage.tsx                    |   4 +-
+ src/pages/WorkspaceDetailPage.tsx             |   2 +-
+ 19 files changed, 507 insertions(+), 85 deletions(-)
+ create mode 100644 src/components/RenameChatDialog.tsx
+ create mode 100644 src/lib/brand.ts
+ create mode 100644 src/lib/use-chats.ts
+ create mode 100644 src/pages/ChatsPage.tsx
+
+diff --git a/index.html b/index.html
+index 5e8bf9b..09ec5e3 100644
+--- a/index.html
++++ b/index.html
+@@ -5,9 +5,16 @@
+     <link rel="icon" type="image/png" href="/logo.png" />
+     <meta
+       name="viewport"
+-      content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content"
++      content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content"
+     />
+-    <title>octomux</title>
++    <title>Mission Control</title>
++    <meta name="application-name" content="Mission Control" />
++    <meta name="apple-mobile-web-app-title" content="Mission Control" />
++    <meta name="apple-mobile-web-app-capable" content="yes" />
++    <meta name="mobile-web-app-capable" content="yes" />
++    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
++    <meta name="theme-color" content="#0b0c10" />
++    <link rel="apple-touch-icon" href="/logo.png" />
+   </head>
+   <body>
+     <div id="root"></div>
+diff --git a/src/App.tsx b/src/App.tsx
+index 8394d89..707efdd 100644
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -21,6 +21,7 @@ const TaskDetail = lazy(() => import('./pages/TaskDetail'));
+ const SettingsPage = lazy(() => import('./pages/SettingsPage'));
+ const GridMonitor = lazy(() => import('./pages/GridMonitor'));
+ const ChatPage = lazy(() => import('./pages/ChatPage'));
++const ChatsPage = lazy(() => import('./pages/ChatsPage'));
+ const WorkspacesPage = lazy(() => import('./pages/WorkspacesPage'));
+ const WorkspaceDetailPage = lazy(() => import('./pages/WorkspaceDetailPage'));
+ const IntegrationsPage = lazy(() => import('./pages/IntegrationsPage'));
+@@ -120,6 +121,7 @@ export function AppShell() {
+                 <Route path="/reviews/:id" element={<ReviewDetailPage />} />
+                 <Route path="/monitor" element={<GridMonitor />} />
+                 <Route path="/settings" element={<SettingsPage />} />
++                <Route path="/chats" element={<ChatsPage />} />
+                 <Route path="/chats/:id" element={<ChatPage />} />
+                 <Route path="/workspaces" element={<WorkspacesPage />} />
+                 <Route path="/workspaces/:id" element={<WorkspaceDetailPage />} />
+diff --git a/src/components/MobileBottomNav.tsx b/src/components/MobileBottomNav.tsx
+index cfbd954..067f952 100644
+--- a/src/components/MobileBottomNav.tsx
++++ b/src/components/MobileBottomNav.tsx
+@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
+ import { Link, useLocation } from 'react-router-dom';
+ import { cn } from '@/lib/utils';
+ 
+-type NavKey = 'home' | 'tasks' | 'runs' | 'reviews' | 'settings';
++type NavKey = 'home' | 'tasks' | 'chats' | 'runs' | 'reviews' | 'settings';
+ 
+ const NAV_ITEMS: ReadonlyArray<{
+   key: NavKey;
+@@ -25,6 +25,13 @@ const NAV_ITEMS: ReadonlyArray<{
+     match: (pathname) => pathname === '/tasks' || pathname.startsWith('/tasks/'),
+     Icon: TasksIcon,
+   },
++  {
++    key: 'chats',
++    label: 'Chats',
++    to: '/chats',
++    match: (pathname) => pathname === '/chats' || pathname.startsWith('/chats/'),
++    Icon: ChatsIcon,
++  },
+   {
+     key: 'runs',
+     label: 'Runs',
+@@ -75,6 +82,20 @@ function TasksIcon({ active }: { active: boolean }) {
+   );
+ }
+ 
++function ChatsIcon({ active }: { active: boolean }) {
++  const color = iconStroke(active);
++  return (
++    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
++      <path
++        d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1 1 21 12Z"
++        stroke={color}
++        strokeWidth="2"
++        strokeLinejoin="round"
++      />
++    </svg>
++  );
++}
++
+ function RunsIcon({ active }: { active: boolean }) {
+   const color = iconStroke(active);
+   return (
+diff --git a/src/components/RenameChatDialog.tsx b/src/components/RenameChatDialog.tsx
+new file mode 100644
+index 0000000..f6d6896
+--- /dev/null
++++ b/src/components/RenameChatDialog.tsx
+@@ -0,0 +1,119 @@
++import { useEffect, useRef, useState } from 'react';
++import {
++  Dialog,
++  DialogContent,
++  DialogDescription,
++  DialogFooter,
++  DialogHeader,
++  DialogTitle,
++} from '@/components/ui/dialog';
++import { Button } from '@/components/ui/button';
++import { Input } from '@/components/ui/input';
++import { taskApi } from '@/lib/api/taskApi';
++import { notifyChatsChanged } from '@/lib/use-chats';
++
++const MAX_LEN = 80;
++
++export function RenameChatDialog({
++  chatId,
++  currentLabel,
++  open,
++  onOpenChange,
++  onRenamed,
++}: {
++  chatId: string;
++  currentLabel: string;
++  open: boolean;
++  onOpenChange: (open: boolean) => void;
++  onRenamed?: (label: string) => void;
++}) {
++  const [value, setValue] = useState(currentLabel);
++  const [busy, setBusy] = useState(false);
++  const [error, setError] = useState<string | null>(null);
++  const inputRef = useRef<HTMLInputElement>(null);
++
++  useEffect(() => {
++    if (!open) return;
++    setValue(currentLabel);
++    setError(null);
++    // Select the old name so typing replaces it.
++    const t = setTimeout(() => inputRef.current?.select(), 30);
++    return () => clearTimeout(t);
++  }, [open, currentLabel]);
++
++  const trimmed = value.trim();
++  const unchanged = trimmed === currentLabel.trim();
++
++  async function submit() {
++    if (!trimmed || unchanged || busy) return;
++    setBusy(true);
++    setError(null);
++    try {
++      const res = await taskApi.renameChat(chatId, trimmed);
++      notifyChatsChanged();
++      onRenamed?.(res.label);
++      onOpenChange(false);
++    } catch (err) {
++      setError(err instanceof Error ? err.message : 'Rename failed');
++    } finally {
++      setBusy(false);
++    }
++  }
++
++  return (
++    <Dialog open={open} onOpenChange={onOpenChange}>
++      <DialogContent data-testid="rename-chat-dialog" className="sm:max-w-md">
++        <DialogHeader>
++          <DialogTitle>Rename chat</DialogTitle>
++          <DialogDescription>
++            The new name shows in the sidebar and as the Telegram topic title.
++          </DialogDescription>
++        </DialogHeader>
++        <form
++          onSubmit={(e) => {
++            e.preventDefault();
++            void submit();
++          }}
++          className="flex flex-col gap-2"
++        >
++          <Input
++            ref={inputRef}
++            data-testid="rename-chat-input"
++            aria-label="Chat name"
++            value={value}
++            maxLength={MAX_LEN}
++            autoFocus
++            enterKeyHint="done"
++            onChange={(e) => setValue(e.target.value)}
++            className="h-11 text-base md:h-9 md:text-sm"
++          />
++          <div className="flex justify-between text-[11px] text-muted-soft">
++            <span role="alert" className="text-[#EF4444]">
++              {error}
++            </span>
++            <span>
++              {trimmed.length}/{MAX_LEN}
++            </span>
++          </div>
++          <DialogFooter>
++            <Button
++              type="button"
++              variant="outline"
++              onClick={() => onOpenChange(false)}
++              disabled={busy}
++            >
++              Cancel
++            </Button>
++            <Button
++              type="submit"
++              data-testid="rename-chat-save"
++              disabled={busy || !trimmed || unchanged}
++            >
++              {busy ? 'Saving…' : 'Save'}
++            </Button>
++          </DialogFooter>
++        </form>
++      </DialogContent>
++    </Dialog>
++  );
++}
+diff --git a/src/components/integrations/JiraConfigForm.tsx b/src/components/integrations/JiraConfigForm.tsx
+index a12c989..8272f92 100644
+--- a/src/components/integrations/JiraConfigForm.tsx
++++ b/src/components/integrations/JiraConfigForm.tsx
+@@ -178,7 +178,8 @@ export function JiraConfigForm({
+       <div>
+         <label style={{ ...LABEL_STYLE, marginBottom: 8 }}>Workflow → Jira transition ID map</label>
+         <p style={{ fontSize: 11, color: '#8a8a8a', marginBottom: 8 }}>
+-          Map each octomux workflow status to a Jira transition ID (numeric). Leave blank to skip.
++          Map each Mission Control workflow status to a Jira transition ID (numeric). Leave blank to
++          skip.
+         </p>
+         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+           {WORKFLOW_STATUSES.map(({ key, label }) => (
+diff --git a/src/components/sidebar/chat-row-menu.tsx b/src/components/sidebar/chat-row-menu.tsx
+index aeddd5e..5de3e05 100644
+--- a/src/components/sidebar/chat-row-menu.tsx
++++ b/src/components/sidebar/chat-row-menu.tsx
+@@ -4,15 +4,20 @@ import { FOCUS_RING } from './constants';
+ export function ChatRowMenu({
+   chatId,
+   isClosed,
++  onRename,
+   onMoveToTask,
+   onClose,
+   onDelete,
++  alwaysVisible = false,
+ }: {
+   chatId: string;
+   isClosed: boolean;
+-  onMoveToTask: () => void;
++  onRename: () => void;
++  onMoveToTask?: () => void;
+   onClose: () => void;
+   onDelete: () => void;
++  /** Show the trigger without hover (page headers, mobile lists). */
++  alwaysVisible?: boolean;
+ }) {
+   const [open, setOpen] = useState(false);
+   const rootRef = useRef<HTMLDivElement>(null);
+@@ -22,15 +27,27 @@ export function ChatRowMenu({
+     function onDoc(e: globalThis.MouseEvent) {
+       if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
+     }
+-    document.addEventListener('mousedown', onDoc);
+-    return () => document.removeEventListener('mousedown', onDoc);
++    function onKey(e: globalThis.KeyboardEvent) {
++      if (e.key === 'Escape') setOpen(false);
++    }
++    document.addEventListener('pointerdown', onDoc);
++    document.addEventListener('keydown', onKey);
++    return () => {
++      document.removeEventListener('pointerdown', onDoc);
++      document.removeEventListener('keydown', onKey);
++    };
+   }, [open]);
+ 
++  const itemClass =
++    'block w-full px-3 py-2.5 text-left text-[13px] text-[#d0d0d0] hover:bg-white/[0.06] md:py-1.5 md:text-xs';
++
+   return (
+-    <div ref={rootRef} className="relative">
++    <div ref={rootRef} className={open ? 'relative z-50' : 'relative'}>
+       <button
+         type="button"
+         aria-label="Chat actions"
++        aria-haspopup="menu"
++        aria-expanded={open}
+         data-testid={`chat-row-menu-${chatId}`}
+         onClick={(e) => {
+           e.stopPropagation();
+@@ -38,13 +55,15 @@ export function ChatRowMenu({
+           setOpen((v) => !v);
+         }}
+         className={
+-          'flex h-5 w-5 items-center justify-center rounded-[4px] text-[#8a8a8a] hover:text-white ' +
++          'flex h-9 w-9 shrink-0 items-center justify-center rounded-[6px] text-[#8a8a8a] hover:bg-white/[0.06] hover:text-white md:h-5 md:w-5 ' +
+           FOCUS_RING +
+           ' ' +
+-          (open ? 'opacity-100' : 'opacity-0 group-hover/chatrow:opacity-100')
++          (open || alwaysVisible
++            ? 'opacity-100'
++            : 'opacity-0 group-hover/chatrow:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100')
+         }
+       >
+-        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
++        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+           <circle cx="12" cy="5" r="1.5" />
+           <circle cx="12" cy="12" r="1.5" />
+           <circle cx="12" cy="19" r="1.5" />
+@@ -54,28 +73,44 @@ export function ChatRowMenu({
+         <div
+           role="menu"
+           data-testid={`chat-row-menu-items-${chatId}`}
+-          className="glass-blur-l1 absolute right-0 top-full z-50 mt-1 min-w-44 rounded-[8px] border py-1 text-xs outline-none"
++          className="glass-blur-l1 absolute right-0 top-full z-50 mt-1 min-w-48 rounded-[10px] border py-1 text-xs shadow-xl outline-none"
+           style={{
+-            backgroundColor: 'rgba(20,21,28,0.95)',
+-            borderColor: 'rgba(255,255,255,0.08)',
++            backgroundColor: '#14151c',
++            borderColor: 'rgba(255,255,255,0.12)',
+           }}
+         >
+           <button
+             role="menuitem"
+-            className="block w-full px-3 py-1.5 text-left text-[#d0d0d0] hover:bg-white/[0.04]"
++            data-testid={`chat-row-rename-${chatId}`}
++            className={itemClass}
+             onClick={(e) => {
+               e.stopPropagation();
++              e.preventDefault();
+               setOpen(false);
+-              onMoveToTask();
++              onRename();
+             }}
+           >
+-            Move to task…
++            Rename…
+           </button>
++          {onMoveToTask && (
++            <button
++              role="menuitem"
++              className={itemClass}
++              onClick={(e) => {
++                e.stopPropagation();
++                e.preventDefault();
++                setOpen(false);
++                onMoveToTask();
++              }}
++            >
++              Move to task…
++            </button>
++          )}
+           {!isClosed && (
+             <button
+               role="menuitem"
+               data-testid={`chat-row-close-${chatId}`}
+-              className="block w-full px-3 py-1.5 text-left text-[#d0d0d0] hover:bg-white/[0.04]"
++              className={itemClass}
+               onClick={(e) => {
+                 e.stopPropagation();
+                 setOpen(false);
+@@ -89,7 +124,7 @@ export function ChatRowMenu({
+           <button
+             role="menuitem"
+             data-testid={`chat-row-delete-${chatId}`}
+-            className="block w-full px-3 py-1.5 text-left text-[#EF4444] hover:bg-white/[0.04]"
++            className={itemClass + ' !text-[#EF4444]'}
+             onClick={(e) => {
+               e.stopPropagation();
+               setOpen(false);
+diff --git a/src/components/sidebar/chats-section.tsx b/src/components/sidebar/chats-section.tsx
+index 54e939d..6eca7c4 100644
+--- a/src/components/sidebar/chats-section.tsx
++++ b/src/components/sidebar/chats-section.tsx
+@@ -1,4 +1,4 @@
+-import { useCallback, useEffect, useState } from 'react';
++import { useCallback, useState } from 'react';
+ import { Link, useNavigate } from 'react-router-dom';
+ import { MoveAgentDialog } from '@/components/MoveAgentDialog';
+ import {
+@@ -10,8 +10,9 @@ import {
+   DialogTitle,
+ } from '@/components/ui/dialog';
+ import { Button } from '@/components/ui/button';
++import { RenameChatDialog } from '@/components/RenameChatDialog';
+ import { taskApi } from '@/lib/api/taskApi';
+-import type { Worker } from '@octomux/types';
++import { notifyChatsChanged, useChats } from '@/lib/use-chats';
+ import {
+   ACTIVE_ACCENT,
+   ACTIVE_FILL,
+@@ -30,64 +31,38 @@ export function ChatsSection({
+   collapsed: boolean;
+   activePath: string;
+ }) {
+-  const [chats, setChats] = useState<Worker[]>([]);
++  const { chats } = useChats();
+   const [movingAgentId, setMovingAgentId] = useState<string | null>(null);
+   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
++  const [renameTargetId, setRenameTargetId] = useState<string | null>(null);
+   const navigate = useNavigate();
+ 
+-  const loadChats = useCallback(async () => {
++  const handleClose = useCallback(async (id: string) => {
+     try {
+-      const res = await fetch('/api/chats');
+-      if (!res.ok) return;
+-      const rows = (await res.json()) as Worker[];
+-      setChats(rows);
+-    } catch {
+-      // silent
++      await taskApi.closeChat(id);
++      notifyChatsChanged();
++    } catch (err) {
++      console.error('Failed to close chat:', err);
+     }
+   }, []);
+ 
+-  const handleClose = useCallback(
+-    async (id: string) => {
+-      try {
+-        await taskApi.closeChat(id);
+-        await loadChats();
+-      } catch (err) {
+-        console.error('Failed to close chat:', err);
+-      }
+-    },
+-    [loadChats],
+-  );
+-
+   const handleDelete = useCallback(
+     async (id: string) => {
+       try {
+         await taskApi.deleteChat(id);
+         setDeleteTargetId(null);
+-        await loadChats();
++        notifyChatsChanged();
+         if (activePath === `/chats/${id}`) navigate('/');
+       } catch (err) {
+         console.error('Failed to delete chat:', err);
+         setDeleteTargetId(null);
+       }
+     },
+-    [loadChats, activePath, navigate],
++    [activePath, navigate],
+   );
+ 
+   const deleteTarget = deleteTargetId ? chats.find((c) => c.id === deleteTargetId) : null;
+-
+-  useEffect(() => {
+-    let cancelled = false;
+-    const tick = async () => {
+-      if (cancelled) return;
+-      await loadChats();
+-    };
+-    void tick();
+-    const interval = setInterval(() => void tick(), 5000);
+-    return () => {
+-      cancelled = true;
+-      clearInterval(interval);
+-    };
+-  }, [loadChats]);
++  const renameTarget = renameTargetId ? chats.find((c) => c.id === renameTargetId) : null;
+ 
+   if (chats.length === 0 && !movingAgentId) return null;
+ 
+@@ -156,6 +131,7 @@ export function ChatsSection({
+               <ChatRowMenu
+                 chatId={chat.id}
+                 isClosed={isClosed}
++                onRename={() => setRenameTargetId(chat.id)}
+                 onMoveToTask={() => setMovingAgentId(chat.id)}
+                 onClose={() => handleClose(chat.id)}
+                 onDelete={() => setDeleteTargetId(chat.id)}
+@@ -173,10 +149,18 @@ export function ChatsSection({
+           agentLabel={chats.find((c) => c.id === movingAgentId)?.label ?? 'chat'}
+           onMoved={() => {
+             setMovingAgentId(null);
+-            void loadChats();
++            notifyChatsChanged();
+           }}
+         />
+       )}
++      {renameTarget && (
++        <RenameChatDialog
++          open
++          onOpenChange={(open) => !open && setRenameTargetId(null)}
++          chatId={renameTarget.id}
++          currentLabel={renameTarget.label}
++        />
++      )}
+       {deleteTargetId && deleteTarget && (
+         <ConfirmDeleteChatDialog
+           open={!!deleteTargetId}
+@@ -189,7 +173,7 @@ export function ChatsSection({
+   );
+ }
+ 
+-function ConfirmDeleteChatDialog({
++export function ConfirmDeleteChatDialog({
+   open,
+   onOpenChange,
+   chatLabel,
+diff --git a/src/components/sidebar/footer.tsx b/src/components/sidebar/footer.tsx
+index b3fe293..ae4262b 100644
+--- a/src/components/sidebar/footer.tsx
++++ b/src/components/sidebar/footer.tsx
+@@ -1,5 +1,6 @@
+ import { useEffect, useRef, useState } from 'react';
+ import { cn } from '@/lib/utils';
++import { APP_HANDLE, APP_INITIALS } from '@/lib/brand';
+ import { CYAN_ACTIVE_FG, FOCUS_RING } from './constants';
+ 
+ // ─── Connection status hook (ws shim — swap for T1 context on rebase) ──────
+@@ -48,8 +49,8 @@ export function SidebarFooter({ collapsed }: { collapsed: boolean }) {
+     };
+   }, [menuOpen]);
+ 
+-  const handle = 'octomux';
+-  const initials = 'OM';
++  const handle = APP_HANDLE;
++  const initials = APP_INITIALS;
+   const dotColor = connection === 'connected' ? '#22C55E' : '#FFB800';
+   const connectionLabel = connection === 'connected' ? 'connected' : 'reconnecting';
+ 
+diff --git a/src/components/sidebar/universal-sidebar.tsx b/src/components/sidebar/universal-sidebar.tsx
+index 5d34147..a059bd2 100644
+--- a/src/components/sidebar/universal-sidebar.tsx
++++ b/src/components/sidebar/universal-sidebar.tsx
+@@ -1,5 +1,6 @@
+ import { useCallback, useEffect, useMemo, useState } from 'react';
+ import { useLocation, useNavigate } from 'react-router-dom';
++import { APP_NAME } from '@/lib/brand';
+ import { useTasks } from '@/lib/hooks';
+ import { clearDiffTreeExpandedState } from '@/lib/diff-tree-storage';
+ import { groupTasksForSidebar, OTHER_GROUP_KEY } from '@/lib/sidebar-utils';
+@@ -131,7 +132,7 @@ function SidebarShell() {
+             className="flex h-7 w-7 shrink-0 items-center justify-center bg-[#3B82F6]"
+             style={{ borderRadius: '50%' }}
+           >
+-            <img src="/logo.png" alt="octomux" className="h-4 w-4 brightness-0 invert" />
++            <img src="/logo.png" alt={APP_NAME} className="h-4 w-4 brightness-0 invert" />
+           </span>
+         </button>
+       ) : (
+@@ -142,7 +143,7 @@ function SidebarShell() {
+           <div className="flex items-center gap-2.5 min-w-0">
+             <img
+               src="/logo.png"
+-              alt="octomux"
++              alt={APP_NAME}
+               className="h-5 w-5"
+               style={{
+                 filter:
+@@ -150,9 +151,8 @@ function SidebarShell() {
+               }}
+             />
+             <span className="font-display text-base font-semibold tracking-tight text-foreground">
+-              Octomux
++              {APP_NAME}
+             </span>
+-            <span className="text-[11px] text-muted-soft">v2.0</span>
+           </div>
+           <button
+             onClick={toggleCollapsed}
+diff --git a/src/components/ui/dialog.tsx b/src/components/ui/dialog.tsx
+index 96f13f0..8a4ca39 100644
+--- a/src/components/ui/dialog.tsx
++++ b/src/components/ui/dialog.tsx
+@@ -66,7 +66,7 @@ function DialogContent({
+       <DialogPrimitive.Popup
+         data-slot="dialog-content"
+         className={cn(
+-          'bg-glass-l3 glass-blur-l3 fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-2xl border border-glass-edge-strong p-5 text-sm shadow-[0_24px_64px_-16px_rgba(0,0,0,0.7)] duration-100 outline-none sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
++          'bg-[rgba(22,23,30,0.94)] glass-blur-l3 fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-2xl border border-glass-edge-strong p-5 text-sm shadow-[0_24px_64px_-16px_rgba(0,0,0,0.7)] duration-100 outline-none sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
+           className,
+         )}
+         {...props}
+diff --git a/src/lib/api/taskApi.ts b/src/lib/api/taskApi.ts
+index ef266ad..ecc5cf4 100644
+--- a/src/lib/api/taskApi.ts
++++ b/src/lib/api/taskApi.ts
+@@ -329,6 +329,12 @@ export const taskApi = {
+     }),
+   deleteChat: (id: string) =>
+     request<void>(`/chats/${encodeURIComponent(id)}`, { method: 'DELETE' }),
++  /** Served by the `chat-rename` plugin (~/.octomux/plugins/octomux-plugin-chat-rename). */
++  renameChat: (id: string, label: string) =>
++    request<{ id: string; label: string }>(`/p/chat-rename/chats/${encodeURIComponent(id)}`, {
++      method: 'PATCH',
++      body: JSON.stringify({ label }),
++    }),
+ 
+   // Worktrees
+   listWorktrees: () => request<WorktreeSummary[]>('/worktrees'),
+diff --git a/src/lib/brand.ts b/src/lib/brand.ts
+new file mode 100644
+index 0000000..b4405a8
+--- /dev/null
++++ b/src/lib/brand.ts
+@@ -0,0 +1,4 @@
++/** Product name shown in the UI. The CLI, data dir and APIs keep the `octomux` name. */
++export const APP_NAME = 'Mission Control';
++export const APP_HANDLE = 'mission-control';
++export const APP_INITIALS = 'MC';
+diff --git a/src/lib/use-attention-indicator.ts b/src/lib/use-attention-indicator.ts
+index 16303a4..9784c82 100644
+--- a/src/lib/use-attention-indicator.ts
++++ b/src/lib/use-attention-indicator.ts
+@@ -1,7 +1,8 @@
+ import { useEffect, useRef } from 'react';
+ import type { Task } from '@octomux/types';
++import { APP_NAME } from './brand';
+ 
+-const NORMAL_TITLE = 'octomux';
++const NORMAL_TITLE = APP_NAME;
+ const NORMAL_FAVICON = '/logo.png';
+ 
+ function countAttention(tasks: Task[]): number {
+diff --git a/src/lib/use-chats.ts b/src/lib/use-chats.ts
+new file mode 100644
+index 0000000..5362877
+--- /dev/null
++++ b/src/lib/use-chats.ts
+@@ -0,0 +1,40 @@
++import { useCallback, useEffect, useState } from 'react';
++import type { Worker } from '@octomux/types';
++
++/** Fired after a chat is renamed, closed or deleted so every chat list refreshes at once. */
++export const CHATS_CHANGED_EVENT = 'mc:chats-changed';
++
++export function notifyChatsChanged(): void {
++  window.dispatchEvent(new Event(CHATS_CHANGED_EVENT));
++}
++
++/** Polls `/api/chats` every 5 s and on {@link CHATS_CHANGED_EVENT}. */
++export function useChats(): { chats: Worker[]; loaded: boolean; reload: () => Promise<void> } {
++  const [chats, setChats] = useState<Worker[]>([]);
++  const [loaded, setLoaded] = useState(false);
++
++  const reload = useCallback(async () => {
++    try {
++      const res = await fetch('/api/chats');
++      if (!res.ok) return;
++      setChats((await res.json()) as Worker[]);
++    } catch {
++      // silent: the next tick retries
++    } finally {
++      setLoaded(true);
++    }
++  }, []);
++
++  useEffect(() => {
++    void reload();
++    const interval = setInterval(() => void reload(), 5000);
++    const onChange = () => void reload();
++    window.addEventListener(CHATS_CHANGED_EVENT, onChange);
++    return () => {
++      clearInterval(interval);
++      window.removeEventListener(CHATS_CHANGED_EVENT, onChange);
++    };
++  }, [reload]);
++
++  return { chats, loaded, reload };
++}
+diff --git a/src/pages/ChatPage.tsx b/src/pages/ChatPage.tsx
+index c72f5c6..b58fb58 100644
+--- a/src/pages/ChatPage.tsx
++++ b/src/pages/ChatPage.tsx
+@@ -1,6 +1,11 @@
+ import { lazy, Suspense, useEffect, useState } from 'react';
+-import { useParams } from 'react-router-dom';
++import { Link, useNavigate, useParams } from 'react-router-dom';
+ import type { Worker } from '@octomux/types';
++import { RenameChatDialog } from '@/components/RenameChatDialog';
++import { ChatRowMenu } from '@/components/sidebar/chat-row-menu';
++import { ConfirmDeleteChatDialog } from '@/components/sidebar/chats-section';
++import { taskApi } from '@/lib/api/taskApi';
++import { CHATS_CHANGED_EVENT, notifyChatsChanged } from '@/lib/use-chats';
+ 
+ const TerminalView = lazy(() =>
+   import('@/components/TerminalView').then((m) => ({ default: m.TerminalView })),
+@@ -8,22 +13,29 @@ const TerminalView = lazy(() =>
+ 
+ export default function ChatPage() {
+   const { id } = useParams<{ id: string }>();
++  const navigate = useNavigate();
+   const [chat, setChat] = useState<Worker | null>(null);
+   const [error, setError] = useState<string | null>(null);
++  const [renaming, setRenaming] = useState(false);
++  const [deleting, setDeleting] = useState(false);
+ 
+   useEffect(() => {
+     if (!id) return;
+     let cancelled = false;
+-    fetch(`/api/chats/${id}`)
+-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`${r.status}`))))
+-      .then((data: Worker) => {
+-        if (!cancelled) setChat(data);
+-      })
+-      .catch((e: Error) => {
+-        if (!cancelled) setError(e.message);
+-      });
++    const load = () =>
++      fetch(`/api/chats/${id}`)
++        .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`${r.status}`))))
++        .then((data: Worker) => {
++          if (!cancelled) setChat(data);
++        })
++        .catch((e: Error) => {
++          if (!cancelled) setError(e.message);
++        });
++    void load();
++    window.addEventListener(CHATS_CHANGED_EVENT, load);
+     return () => {
+       cancelled = true;
++      window.removeEventListener(CHATS_CHANGED_EVENT, load);
+     };
+   }, [id]);
+ 
+@@ -39,16 +51,41 @@ export default function ChatPage() {
+     return <div className="flex h-full items-center justify-center text-[#6a6a6a]">Loading...</div>;
+   }
+ 
++  const isClosed = chat.status === 'stopped';
++
+   return (
+     <div className="octomux-agent-session flex h-full min-h-0 flex-col overflow-hidden">
+-      <div className="flex shrink-0 items-center gap-2 border-b border-border px-4 py-2 md:gap-3 md:px-6 md:py-3">
+-        <span className="text-[10px] font-bold uppercase tracking-wider text-[#6a6a6a]">
++      <div className="flex shrink-0 items-center gap-2 border-b border-border px-2 py-1.5 md:gap-3 md:px-6 md:py-3">
++        <Link
++          to="/chats"
++          aria-label="All chats"
++          className="focus-ring flex h-9 w-9 shrink-0 items-center justify-center rounded-[6px] text-[#8a8a8a] hover:bg-white/[0.06] hover:text-white md:hidden"
++        >
++          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
++            <polyline
++              points="15 18 9 12 15 6"
++              stroke="currentColor"
++              strokeWidth="2"
++              strokeLinecap="round"
++              strokeLinejoin="round"
++            />
++          </svg>
++        </Link>
++        <span className="hidden text-[10px] font-bold uppercase tracking-wider text-[#6a6a6a] md:inline">
+           // CHAT
+         </span>
+-        <span className="text-sm font-medium text-white">{chat.label}</span>
++        <button
++          type="button"
++          onClick={() => setRenaming(true)}
++          title="Rename chat"
++          data-testid="chat-page-title"
++          className="focus-ring min-w-0 truncate rounded-[4px] text-left text-sm font-medium text-white hover:text-[#93C5FD]"
++        >
++          {chat.label}
++        </button>
+         {chat.agent && (
+           <span
+-            className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-mono"
++            className="hidden shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-mono sm:inline-flex"
+             style={{
+               backgroundColor: 'rgba(245, 158, 11, 0.12)',
+               borderColor: 'rgba(245, 158, 11, 0.4)',
+@@ -59,7 +96,22 @@ export default function ChatPage() {
+             🤖 {chat.agent}
+           </span>
+         )}
+-        {chat.status === 'running' && <span className="h-2 w-2 animate-pulse bg-[#22C55E]" />}
++        {chat.status === 'running' && (
++          <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-[#22C55E]" />
++        )}
++        <div className="ml-auto">
++          <ChatRowMenu
++            chatId={chat.id}
++            isClosed={isClosed}
++            alwaysVisible
++            onRename={() => setRenaming(true)}
++            onClose={async () => {
++              await taskApi.closeChat(chat.id).catch((e) => console.error('close chat', e));
++              notifyChatsChanged();
++            }}
++            onDelete={() => setDeleting(true)}
++          />
++        </div>
+       </div>
+       <div className="min-h-0 flex-1">
+         <Suspense
+@@ -72,6 +124,26 @@ export default function ChatPage() {
+           <TerminalView wsUrl={`/ws/terminal/chat/${chat.id}`} visible />
+         </Suspense>
+       </div>
++      <RenameChatDialog
++        open={renaming}
++        onOpenChange={setRenaming}
++        chatId={chat.id}
++        currentLabel={chat.label}
++        onRenamed={(label) => setChat((c) => (c ? { ...c, label } : c))}
++      />
++      {deleting && (
++        <ConfirmDeleteChatDialog
++          open
++          onOpenChange={setDeleting}
++          chatLabel={chat.label}
++          onConfirm={async () => {
++            await taskApi.deleteChat(chat.id).catch((e) => console.error('delete chat', e));
++            setDeleting(false);
++            notifyChatsChanged();
++            navigate('/chats');
++          }}
++        />
++      )}
+     </div>
+   );
+ }
+diff --git a/src/pages/ChatsPage.tsx b/src/pages/ChatsPage.tsx
+new file mode 100644
+index 0000000..9d1a674
+--- /dev/null
++++ b/src/pages/ChatsPage.tsx
+@@ -0,0 +1,126 @@
++import { useState } from 'react';
++import { Link } from 'react-router-dom';
++import type { Worker } from '@octomux/types';
++import { PageHeader } from '@/components/layout/page-header';
++import { RenameChatDialog } from '@/components/RenameChatDialog';
++import { ChatRowMenu } from '@/components/sidebar/chat-row-menu';
++import { ConfirmDeleteChatDialog } from '@/components/sidebar/chats-section';
++import { taskApi } from '@/lib/api/taskApi';
++import { notifyChatsChanged, useChats } from '@/lib/use-chats';
++
++function statusDot(chat: Worker): { color: string; label: string } {
++  if (chat.status === 'stopped') return { color: 'rgba(255,255,255,0.25)', label: 'closed' };
++  if (chat.hook_activity === 'active') return { color: '#22C55E', label: 'working' };
++  if (chat.hook_activity === 'waiting') return { color: '#F59E0B', label: 'needs you' };
++  return { color: '#3B82F6', label: 'idle' };
++}
++
++/** List of standalone chats. The mobile entry point (the sidebar is desktop-only). */
++export default function ChatsPage() {
++  const { chats, loaded } = useChats();
++  const [renameId, setRenameId] = useState<string | null>(null);
++  const [deleteId, setDeleteId] = useState<string | null>(null);
++
++  const open = chats.filter((c) => c.status !== 'stopped');
++  const closed = chats.filter((c) => c.status === 'stopped');
++  const renameTarget = chats.find((c) => c.id === renameId);
++  const deleteTarget = chats.find((c) => c.id === deleteId);
++
++  const row = (chat: Worker) => {
++    const dot = statusDot(chat);
++    const isClosed = chat.status === 'stopped';
++    return (
++      <li
++        key={chat.id}
++        className="group/chatrow flex items-center gap-1 rounded-xl border border-glass-edge bg-glass-l1 pr-1 transition-colors hover:bg-white/[0.04]"
++      >
++        <Link
++          to={`/chats/${chat.id}`}
++          data-testid={`chats-page-row-${chat.id}`}
++          className="focus-ring flex min-h-14 min-w-0 flex-1 items-center gap-3 rounded-xl px-4 py-3"
++        >
++          <span
++            aria-label={dot.label}
++            title={dot.label}
++            className={
++              'h-2 w-2 shrink-0 rounded-full' + (dot.label === 'working' ? ' animate-pulse' : '')
++            }
++            style={{ backgroundColor: dot.color }}
++          />
++          <span className="flex min-w-0 flex-col">
++            <span
++              className={
++                'truncate text-[15px] font-medium md:text-sm ' +
++                (isClosed ? 'italic text-muted-foreground' : 'text-foreground')
++              }
++            >
++              {chat.label}
++            </span>
++            <span className="truncate text-[11px] text-muted-soft">
++              {[dot.label, chat.agent ? `agent ${chat.agent}` : null, chat.harness_id]
++                .filter(Boolean)
++                .join(' · ')}
++            </span>
++          </span>
++        </Link>
++        <ChatRowMenu
++          chatId={chat.id}
++          isClosed={isClosed}
++          alwaysVisible
++          onRename={() => setRenameId(chat.id)}
++          onClose={async () => {
++            await taskApi.closeChat(chat.id).catch((e) => console.error('close chat', e));
++            notifyChatsChanged();
++          }}
++          onDelete={() => setDeleteId(chat.id)}
++        />
++      </li>
++    );
++  };
++
++  return (
++    <div className="flex h-full min-h-0 flex-col overflow-y-auto px-4 py-5 md:p-6">
++      <PageHeader
++        eyebrow="Workspace"
++        title="Chats"
++        description={loaded ? `${open.length} open · ${closed.length} closed` : 'Loading…'}
++      />
++      {loaded && chats.length === 0 && (
++        <p className="mt-8 text-sm text-muted-foreground">No chats yet.</p>
++      )}
++      {open.length > 0 && (
++        <ul className="mt-5 flex flex-col gap-2" data-testid="chats-page-open">
++          {open.map(row)}
++        </ul>
++      )}
++      {closed.length > 0 && (
++        <>
++          <h2 className="mt-6 mb-2 text-[11px] font-medium tracking-wide text-muted-soft">
++            Closed
++          </h2>
++          <ul className="flex flex-col gap-2 opacity-80">{closed.map(row)}</ul>
++        </>
++      )}
++      {renameTarget && (
++        <RenameChatDialog
++          open
++          onOpenChange={(o) => !o && setRenameId(null)}
++          chatId={renameTarget.id}
++          currentLabel={renameTarget.label}
++        />
++      )}
++      {deleteTarget && (
++        <ConfirmDeleteChatDialog
++          open
++          onOpenChange={(o) => !o && setDeleteId(null)}
++          chatLabel={deleteTarget.label}
++          onConfirm={async () => {
++            await taskApi.deleteChat(deleteTarget.id).catch((e) => console.error('delete chat', e));
++            setDeleteId(null);
++            notifyChatsChanged();
++          }}
++        />
++      )}
++    </div>
++  );
++}
+diff --git a/src/pages/IntegrationsPage.tsx b/src/pages/IntegrationsPage.tsx
+index 942bc26..07d2856 100644
+--- a/src/pages/IntegrationsPage.tsx
++++ b/src/pages/IntegrationsPage.tsx
+@@ -402,7 +402,10 @@ export default function IntegrationsPage() {
+ 
+   if (loading) {
+     return (
+-      <SettingsLayout title="Integrations" description="Connect Octomux to external systems">
++      <SettingsLayout
++        title="Integrations"
++        description="Connect Mission Control to external systems"
++      >
+         <p className="text-sm text-muted-soft">Loading integrations…</p>
+       </SettingsLayout>
+     );
+diff --git a/src/pages/SettingsPage.tsx b/src/pages/SettingsPage.tsx
+index d76874b..8427606 100644
+--- a/src/pages/SettingsPage.tsx
++++ b/src/pages/SettingsPage.tsx
+@@ -625,8 +625,8 @@ function CodingAgentSection({ scrollRef }: { scrollRef: (el: HTMLElement | null)
+           <div>
+             <span className="text-sm">Advanced flags</span>
+             <p className="text-xs text-[#b5b5bd]">
+-              Extra flags appended after --model (e.g. --print). Octomux also passes --workspace and
+-              mirrors Settings → Agents into .cursor/rules.
++              Extra flags appended after --model (e.g. --print). Mission Control also passes
++              --workspace and mirrors Settings → Agents into .cursor/rules.
+             </p>
+           </div>
+           <div className="flex items-center gap-2">
+diff --git a/src/pages/WorkspaceDetailPage.tsx b/src/pages/WorkspaceDetailPage.tsx
+index 965561c..2820160 100644
+--- a/src/pages/WorkspaceDetailPage.tsx
++++ b/src/pages/WorkspaceDetailPage.tsx
+@@ -59,7 +59,7 @@ export default function WorkspaceDetailPage() {
+     if (!detail) return;
+     const userOwned = detail.worktree.mode === 'existing' || detail.worktree.mode === 'none';
+     const confirmMessage = userOwned
+-      ? 'Forget this workspace? The filesystem directory will be left untouched; only the Octomux record is removed.'
++      ? 'Forget this workspace? The filesystem directory will be left untouched; only the Mission Control record is removed.'
+       : 'Remove this workspace? This deletes the worktree directory and branch from disk.';
+     if (!window.confirm(confirmMessage)) return;
+     setRemoving(true);
+-- 
+2.50.1
+

@@ -1,0 +1,6 @@
+{"type":"user","message":{"role":"user","content":"Run the tests"}}
+{"type":"assistant","message":{"content":[{"type":"tool_use","id":"tu1","name":"Bash","input":{"command":"npm test"}}]}}
+{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"tu1","is_error":false,"content":"ok"}]}}
+{"type":"assistant","message":{"content":[{"type":"tool_use","id":"tu2","name":"TodoWrite","input":{"todos":[{"content":"Fix <bug>","status":"in_progress"},{"content":"Ship","status":"pending"}]}}]}}
+{"type":"assistant","message":{"stop_reason":"end_turn","content":[{"type":"text","text":"All tests pass & done."}]}}
+{"type":"system","subtype":"stop_hook_summary"}

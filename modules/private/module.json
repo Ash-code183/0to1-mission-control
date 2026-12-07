@@ -1,0 +1,30 @@
+{
+  "id": "private",
+  "title": "Private mode",
+  "description": "Run chats on private models through your own key. Nothing from these chats goes to your Claude account.",
+  "default": true,
+  "required": false,
+  "order": 25,
+  "requires": {
+    "bins": [
+      {"name": "python3", "help": "Needed for the network guard. macOS: xcode-select --install or brew install python3. Linux: apt install python3"}
+    ],
+    "secrets": [
+      {"name": "VENICE_API_KEY", "scope": "models", "required": false,
+       "help": "Paid Venice key. It is the last key in the fallback chain. Not needed when you set your own endpoint.",
+       "url": "https://venice.ai/settings/api"}
+    ],
+    "modules": ["core", "router"]
+  },
+  "config": [
+    {"key": "private.provider", "label": "Private model provider (venice or openai-compatible)", "required": false,
+     "help": "venice = Venice API with a key pool. openai-compatible = your own endpoint."},
+    {"key": "private.endpoint", "label": "Base URL of your OpenAI-compatible endpoint (only for openai-compatible)", "required": false,
+     "help": "Example: http://127.0.0.1:8000/v1"},
+    {"key": "private.defaultModel", "label": "Default private model", "required": false,
+     "help": "Leave empty for the provider default. Run `0to1 private models` to see names."}
+  ],
+  "commands": ["cli.mjs", "cli-keys.mjs"],
+  "setup": "setup.mjs",
+  "doctor": "doctor.mjs"
+}

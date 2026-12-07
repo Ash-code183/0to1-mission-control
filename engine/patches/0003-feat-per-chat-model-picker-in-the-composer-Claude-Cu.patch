@@ -1,0 +1,455 @@
+From 691fb6145cfeeb3f4d53672f5ef801144968354e Mon Sep 17 00:00:00 2001
+From: 0to1 Mission Control <engine@0to1.space>
+Date: Sat, 17 Oct 2026 12:51:43 +0000
+Subject: [PATCH 3/4] feat: per-chat model picker in the composer (Claude +
+ Cursor)
+
+- POST /api/chats now forwards a validated `model` to createChat (was dropped).
+- Composer: model chip next to the harness chip; list comes from the
+  chat-rename plugin (/api/p/chat-rename/models/:harness), searchable,
+  resets to default when the harness changes. Applies to chats and tasks.
+- Carry server/events.ts fix (skip event log for chat events with null taskId)
+  from fix/chat-hook-null-taskid so the rebuilt binary keeps it.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ packages/types/src/index.ts        |   2 +
+ server/api.test.ts                 |  20 ++++
+ server/events.test.ts              |   7 ++
+ server/events.ts                   |   5 +-
+ server/routes/chats.ts             |   8 ++
+ src/components/Composer.tsx        |  17 ++-
+ src/components/ComposerChipRow.tsx |  37 +++++++
+ src/components/ModelPicker.tsx     | 159 +++++++++++++++++++++++++++++
+ 8 files changed, 251 insertions(+), 4 deletions(-)
+ create mode 100644 src/components/ModelPicker.tsx
+
+diff --git a/packages/types/src/index.ts b/packages/types/src/index.ts
+index 1460354..5f54ba4 100644
+--- a/packages/types/src/index.ts
++++ b/packages/types/src/index.ts
+@@ -110,6 +110,8 @@ export interface CreateChatRequest {
+   agent?: string;
+   prompt?: string;
+   harness_id?: string;
++  /** Optional model override passed to the harness as --model. */
++  model?: string;
+ }
+ 
+ export interface Task {
+diff --git a/server/api.test.ts b/server/api.test.ts
+index 20c4bfa..4c1d5e9 100644
+--- a/server/api.test.ts
++++ b/server/api.test.ts
+@@ -2133,6 +2133,26 @@ describe('Chats API (standalone agents)', () => {
+     expect(res.body.agent).toBe('orchestrator');
+   });
+ 
++  it('POST /api/chats forwards model to createChat', async () => {
++    const { createChat } = await import('./chats.js');
++    vi.mocked(createChat).mockClear();
++    const res = await request(http_.server)
++      .post('/api/chats')
++      .send({ label: 'With model', harness_id: 'cursor', model: 'gpt-5.6-sol-high' });
++    expect(res.status).toBe(201);
++    expect(vi.mocked(createChat).mock.calls[0][0]).toMatchObject({
++      harnessId: 'cursor',
++      model: 'gpt-5.6-sol-high',
++    });
++  });
++
++  it('POST /api/chats rejects a model with shell characters', async () => {
++    const res = await request(http_.server)
++      .post('/api/chats')
++      .send({ label: 'Bad model', model: 'opus; rm -rf /' });
++    expect(res.status).toBe(400);
++  });
++
+   it('GET /api/chats/:id returns a chat by id', async () => {
+     const created = await request(http_.server).post('/api/chats').send({ label: 'Chat B' });
+     const res = await request(http_.server).get(`/api/chats/${created.body.id}`);
+diff --git a/server/events.test.ts b/server/events.test.ts
+index e2b57bd..df0ab1b 100644
+--- a/server/events.test.ts
++++ b/server/events.test.ts
+@@ -66,6 +66,13 @@ describe('events', () => {
+       expect(ev!.task_id).toBe('task-st');
+     });
+ 
++    it('broadcast with a null taskId (chat agent) does not throw or persist', () => {
++      expect(() =>
++        broadcast({ type: 'task:updated', payload: { taskId: null as unknown as string } }),
++      ).not.toThrow();
++      expect(eventsSince(0).filter((e) => e.type === 'task:updated')).toHaveLength(0);
++    });
++
+     it('seq is monotone increasing across multiple broadcasts', () => {
+       broadcast({ type: 'task:updated', payload: { taskId: 'task-1' } });
+       broadcast({ type: 'task:created', payload: { taskId: 'task-2' } });
+diff --git a/server/events.ts b/server/events.ts
+index 48641b4..bacdb42 100644
+--- a/server/events.ts
++++ b/server/events.ts
+@@ -61,8 +61,9 @@ export function broadcast(event: ServerEvent): void {
+   let seq: number | undefined;
+ 
+   // Persist-then-emit for task events that have a taskId in their payload.
+-  if (TASK_EVENT_TYPES.has(event.type) && 'taskId' in event.payload) {
+-    const taskId = (event.payload as { taskId: string }).taskId;
++  // Chat agents have no task (taskId is null): skip the log, still emit live.
++  const taskId = (event.payload as { taskId?: string | null }).taskId;
++  if (TASK_EVENT_TYPES.has(event.type) && taskId) {
+     seq = appendEvent({
+       task_id: taskId,
+       type: event.type,
+diff --git a/server/routes/chats.ts b/server/routes/chats.ts
+index d1bf2b9..f582147 100644
+--- a/server/routes/chats.ts
++++ b/server/routes/chats.ts
+@@ -99,12 +99,20 @@ router.post('/api/chats', async (req: Request, res: Response) => {
+     }
+   }
+ 
++  if (
++    body.model != null &&
++    (typeof body.model !== 'string' || !/^[A-Za-z0-9._:/-]{1,80}$/.test(body.model))
++  ) {
++    throw badRequest('model must be a model id string');
++  }
++
+   const chat = await createChat({
+     label: body.label,
+     cwd: body.cwd,
+     agent: body.agent,
+     prompt: body.prompt,
+     harnessId: body.harness_id,
++    model: body.model || null,
+   });
+   res.status(201).json(chat);
+ });
+diff --git a/src/components/Composer.tsx b/src/components/Composer.tsx
+index 55a8ac5..b3b04e9 100644
+--- a/src/components/Composer.tsx
++++ b/src/components/Composer.tsx
+@@ -34,6 +34,7 @@ async function createChatRequest(body: {
+   agent?: string | null;
+   prompt?: string;
+   harness_id?: string;
++  model?: string;
+ }): Promise<Worker> {
+   const res = await fetch('/api/chats', {
+     method: 'POST',
+@@ -70,7 +71,15 @@ export function Composer({ onSubmitted }: Props = {}) {
+   );
+ 
+   const [prompt, setPrompt] = useState<string>(() => localStorage.getItem(DRAFT_KEY) ?? '');
+-  const [harnessId, setHarnessId] = useState<string | null>(null);
++  const [harnessId, setHarnessIdRaw] = useState<string | null>(null);
++  const [model, setModel] = useState<string | null>(null);
++  // Model ids are harness-specific: reset to default when the harness changes.
++  const setHarnessId = useCallback((id: string) => {
++    setHarnessIdRaw((prev) => {
++      if (prev !== null && prev !== id) setModel(null);
++      return id;
++    });
++  }, []);
+   const [submitting, setSubmitting] = useState(false);
+   const [preflightBlock, setPreflightBlock] = useState<{
+     result: PreflightResult;
+@@ -196,6 +205,7 @@ export function Composer({ onSubmitted }: Props = {}) {
+             agent: pickedAgent,
+             prompt: trimmed,
+             ...(harnessId ? { harness_id: harnessId } : {}),
++            ...(model ? { model } : {}),
+           });
+           localStorage.removeItem(DRAFT_KEY);
+           setPrompt('');
+@@ -224,6 +234,7 @@ export function Composer({ onSubmitted }: Props = {}) {
+           if ('isDraft' in state && state.isDraft) payload.draft = true;
+           if (pickedAgent) payload.agent = pickedAgent;
+           if (harnessId) payload.harness_id = harnessId;
++          if (model) payload.model = model;
+ 
+           // Preflight only for none-mode + base_branch
+           if (state.mode === 'none' && state.branch) {
+@@ -255,7 +266,7 @@ export function Composer({ onSubmitted }: Props = {}) {
+         setSubmitting(false);
+       }
+     },
+-    [canSubmit, prompt, state, navigate, onSubmitted, refresh, addOptimistic, harnessId],
++    [canSubmit, prompt, state, navigate, onSubmitted, refresh, addOptimistic, harnessId, model],
+   );
+ 
+   const onTextareaKeyDown = useCallback(
+@@ -325,6 +336,7 @@ export function Composer({ onSubmitted }: Props = {}) {
+       <ComposerChipRow
+         state={state}
+         harnessId={harnessId}
++        model={model}
+         disabledByAddAgent={disabledByAddAgent}
+         onPickRepo={onPickRepo}
+         onClearRepo={onClearRepo}
+@@ -335,6 +347,7 @@ export function Composer({ onSubmitted }: Props = {}) {
+         onPickAgent={onPickAgent}
+         onToggleDraft={onToggleDraft}
+         onHarnessChange={setHarnessId}
++        onModelChange={setModel}
+       />
+ 
+       <div className="composer-divider" aria-hidden />
+diff --git a/src/components/ComposerChipRow.tsx b/src/components/ComposerChipRow.tsx
+index d811f36..8d32850 100644
+--- a/src/components/ComposerChipRow.tsx
++++ b/src/components/ComposerChipRow.tsx
+@@ -4,6 +4,7 @@ import { AgentPickerField } from './fields/AgentPickerField';
+ import { BranchPickerField } from './fields/BranchPickerField';
+ import { RepoPickerField } from './fields/RepoPickerField';
+ import { HarnessPicker } from './HarnessPicker';
++import { ModelPicker, useModels } from './ModelPicker';
+ import {
+   composerChipAddClass,
+   composerChipNeutralClass,
+@@ -17,6 +18,7 @@ import { cn, repoBasename } from '@/lib/utils';
+ export interface ComposerChipRowProps {
+   state: ComposerState;
+   harnessId: string | null;
++  model: string | null;
+   disabledByAddAgent: boolean;
+   onPickRepo: (repoPath: string) => void;
+   onClearRepo: () => void;
+@@ -27,11 +29,13 @@ export interface ComposerChipRowProps {
+   onPickAgent: (agent: string | null) => void;
+   onToggleDraft: () => void;
+   onHarnessChange: (id: string) => void;
++  onModelChange: (model: string | null) => void;
+ }
+ 
+ export function ComposerChipRow({
+   state,
+   harnessId,
++  model,
+   disabledByAddAgent,
+   onPickRepo,
+   onClearRepo,
+@@ -42,6 +46,7 @@ export function ComposerChipRow({
+   onPickAgent,
+   onToggleDraft,
+   onHarnessChange,
++  onModelChange,
+ }: ComposerChipRowProps) {
+   const hasRepo = state.mode === 'new' || state.mode === 'none' || state.mode === 'existing';
+   const worktreeOn = state.mode === 'new';
+@@ -98,6 +103,10 @@ export function ComposerChipRow({
+ 
+       {state.mode !== 'add-agent' && <HarnessChip value={harnessId} onChange={onHarnessChange} />}
+ 
++      {state.mode !== 'add-agent' && (
++        <ModelChip harnessId={harnessId} value={model} onChange={onModelChange} />
++      )}
++
+       <DraftToggle
+         checked={'isDraft' in state ? state.isDraft : false}
+         onChange={onToggleDraft}
+@@ -359,6 +368,34 @@ function HarnessChip({ value, onChange }: HarnessChipProps) {
+   );
+ }
+ 
++interface ModelChipProps {
++  harnessId: string | null;
++  value: string | null;
++  onChange: (model: string | null) => void;
++}
++
++function ModelChip({ harnessId, value, onChange }: ModelChipProps) {
++  const { models, loading } = useModels(harnessId);
++  // Harness has no known model list (e.g. a plugin harness) → hide the chip.
++  if (!loading && models.length === 0) return null;
++  return (
++    <div className={composerChipNeutralClass} data-testid="model-chip" title="Model">
++      <span aria-hidden className="text-[11px] text-muted-foreground">
++        ◇
++      </span>
++      <div className="min-w-[80px] max-w-[180px]">
++        <ModelPicker
++          models={models}
++          loading={loading}
++          value={value}
++          onChange={onChange}
++          triggerClassName="focus-ring flex w-full items-center justify-between gap-1.5 bg-transparent font-mono text-[11px] text-[#D0D0D0] outline-none hover:text-white disabled:opacity-60"
++        />
++      </div>
++    </div>
++  );
++}
++
+ function DraftToggle({
+   checked,
+   onChange,
+diff --git a/src/components/ModelPicker.tsx b/src/components/ModelPicker.tsx
+new file mode 100644
+index 0000000..8e59db8
+--- /dev/null
++++ b/src/components/ModelPicker.tsx
+@@ -0,0 +1,159 @@
++import { useEffect, useMemo, useState } from 'react';
++import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
++import { ChevronDownIcon } from '@/components/icons';
++
++export interface ModelOption {
++  /** '' = no --model flag (harness / octoroute default). */
++  id: string;
++  label: string;
++}
++
++const cache = new Map<string, Promise<ModelOption[]>>();
++
++/** Model choices per harness, served by the chat-rename plugin. */
++export function fetchModels(harnessId: string): Promise<ModelOption[]> {
++  let p = cache.get(harnessId);
++  if (!p) {
++    p = fetch(`/api/p/chat-rename/models/${encodeURIComponent(harnessId)}`)
++      .then((r) => (r.ok ? r.json() : { models: [] }))
++      .then((b: { models?: ModelOption[] }) => (Array.isArray(b.models) ? b.models : []))
++      .catch(() => []);
++    p.then((m) => {
++      if (m.length === 0) cache.delete(harnessId);
++    });
++    cache.set(harnessId, p);
++  }
++  return p;
++}
++
++export function useModels(harnessId: string | null) {
++  const [models, setModels] = useState<ModelOption[]>([]);
++  const [loading, setLoading] = useState(false);
++  useEffect(() => {
++    if (!harnessId) return;
++    let cancelled = false;
++    setModels([]);
++    setLoading(true);
++    fetchModels(harnessId).then((m) => {
++      if (cancelled) return;
++      setModels(m);
++      setLoading(false);
++    });
++    return () => {
++      cancelled = true;
++    };
++  }, [harnessId]);
++  return { models: harnessId ? models : [], loading };
++}
++
++interface ModelPickerProps {
++  models: ModelOption[];
++  loading: boolean;
++  /** null / '' = default. */
++  value: string | null;
++  onChange: (modelId: string | null) => void;
++  triggerClassName?: string;
++}
++
++/** Model picker for the composer. Searchable — Cursor exposes 200+ models. */
++export function ModelPicker({
++  models,
++  loading,
++  value,
++  onChange,
++  triggerClassName,
++}: ModelPickerProps) {
++  const [open, setOpen] = useState(false);
++  const [query, setQuery] = useState('');
++
++  const selected = models.find((m) => m.id === (value ?? '')) ?? null;
++  const label = selected?.label ?? (value ? value : loading ? 'Loading…' : 'Default');
++
++  const filtered = useMemo(() => {
++    const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
++    if (words.length === 0) return models;
++    return models.filter((m) => {
++      const hay = `${m.label} ${m.id}`.toLowerCase();
++      return words.every((w) => hay.includes(w));
++    });
++  }, [models, query]);
++
++  return (
++    <Popover
++      open={open}
++      onOpenChange={(o) => {
++        setOpen(o);
++        if (!o) setQuery('');
++      }}
++    >
++      <PopoverTrigger
++        render={
++          <button
++            type="button"
++            data-testid="model-picker-trigger"
++            title={value || 'Default model'}
++            className={
++              triggerClassName ??
++              'flex h-9 w-full items-center justify-between gap-1.5 rounded-lg border border-glass-edge bg-glass-l1 px-3 py-1 text-sm'
++            }
++          >
++            <span className="truncate font-mono text-xs">{label}</span>
++            <ChevronDownIcon className="shrink-0 text-muted-foreground" />
++          </button>
++        }
++      />
++      <PopoverContent
++        align="start"
++        side="top"
++        sideOffset={4}
++        className="z-50 w-[min(300px,calc(100vw-32px))] gap-1 border border-white/10 bg-[#14151c] p-1.5 shadow-2xl"
++        data-testid="model-picker-popover"
++      >
++        {models.length > 8 && (
++          <input
++            autoFocus
++            value={query}
++            onChange={(e) => setQuery(e.target.value)}
++            placeholder="Search models…"
++            data-testid="model-picker-search"
++            className="mb-1 h-9 w-full rounded-md border border-glass-edge bg-glass-l1 px-2.5 text-[16px] outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8 sm:text-xs"
++          />
++        )}
++        <div className="max-h-[min(320px,50vh)] overflow-y-auto py-1">
++          {filtered.length === 0 && (
++            <div className="px-3 py-3 text-center text-xs text-muted-foreground">
++              {loading ? 'Loading…' : 'No models found.'}
++            </div>
++          )}
++          {filtered.map((m) => {
++            const isSelected = (value ?? '') === m.id;
++            return (
++              <button
++                key={m.id || '__default'}
++                type="button"
++                data-testid={`model-picker-option-${m.id || 'default'}`}
++                className={`flex w-full flex-col items-start rounded-md px-2.5 py-2 text-left transition-colors sm:py-1.5 ${
++                  isSelected
++                    ? 'border border-[#3B82F666] bg-[#3B82F61F] text-foreground'
++                    : 'border border-transparent hover:bg-glass-l2'
++                }`}
++                onClick={() => {
++                  onChange(m.id || null);
++                  setOpen(false);
++                  setQuery('');
++                }}
++              >
++                <span className="w-full truncate text-xs font-medium">{m.label}</span>
++                {m.id && (
++                  <span className="w-full truncate font-mono text-[10px] text-muted-foreground">
++                    {m.id}
++                  </span>
++                )}
++              </button>
++            );
++          })}
++        </div>
++      </PopoverContent>
++    </Popover>
++  );
++}
+-- 
+2.50.1
+

@@ -1,0 +1,39 @@
+From b182ef7c2b44396377be30e01bd47fcb3a05e147 Mon Sep 17 00:00:00 2001
+From: 0to1 Mission Control <engine@0to1.space>
+Date: Mon, 7 Dec 2026 09:16:19 +0000
+Subject: [PATCH 8/9] test(ui): align sidebar class assertions with the
+ redesign
+
+The redesign changed the active nav row to bg-primary/10 + text-white.
+Two upstream assertions still expected the old classes.
+---
+ src/components/UniversalSidebar.test.tsx | 6 +++---
+ 1 file changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/src/components/UniversalSidebar.test.tsx b/src/components/UniversalSidebar.test.tsx
+index 838f3f2..f020fb1 100644
+--- a/src/components/UniversalSidebar.test.tsx
++++ b/src/components/UniversalSidebar.test.tsx
+@@ -78,8 +78,8 @@ describe('UniversalSidebar nav', () => {
+     const row = await screen.findByTestId('sidebar-nav-tasks');
+     expect(row).toHaveAttribute('data-active', 'true');
+     expect(row.className).toMatch(/border-primary/);
+-    expect(row.className).toMatch(/bg-primary\/15/);
+-    expect(row.className).toMatch(/text-primary/);
++    expect(row.className).toMatch(/bg-primary\/10/);
++    expect(row.className).toMatch(/text-white/);
+   });
+ });
+ 
+@@ -105,7 +105,7 @@ describe('UniversalSidebar Monitor link', () => {
+     const monitor = await screen.findByTestId('sidebar-more-monitor');
+     expect(monitor).toHaveAttribute('data-active', 'true');
+     expect(monitor.className).toMatch(/border-primary/);
+-    expect(monitor.className).toMatch(/text-primary/);
++    expect(monitor.className).toMatch(/text-white/);
+   });
+ });
+ 
+-- 
+2.50.1
+

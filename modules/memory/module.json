@@ -1,0 +1,22 @@
+{
+  "id": "memory",
+  "title": "Chat memory",
+  "description": "All chats share one memory, and each new chat sees what the recent chats did.",
+  "default": true,
+  "required": false,
+  "order": 35,
+  "requires": {
+    "bins": [{"name": "claude", "help": "Install Claude Code: https://claude.com/claude-code (used for chat summaries)"}],
+    "secrets": [],
+    "modules": ["core", "router"]
+  },
+  "config": [
+    {"key": "memory.shared", "label": "Share one memory folder between all chats (true/false)", "required": false, "help": "false = each chat folder keeps its own memory; the recent-chats list stays on."},
+    {"key": "memory.roster", "label": "How many recent chats a new session sees", "required": false, "help": "Default 10. 0 turns the list off."},
+    {"key": "memory.summarize", "label": "Model that writes chat summaries", "required": false, "help": "Default haiku. Any model name your Claude account accepts."}
+  ],
+  "commands": ["cli.mjs"],
+  "claude": {"skills": ["claude/skills/*"]},
+  "setup": "setup.mjs",
+  "doctor": "doctor.mjs"
+}

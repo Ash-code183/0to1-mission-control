@@ -1,0 +1,10 @@
+{
+  "name": "mc-plugin-model-catalog",
+  "version": "1.0.0",
+  "description": "Serves the model list for the chat composer and lets the dashboard rename a chat.",
+  "type": "module",
+  "main": "index.mjs",
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  }
+}

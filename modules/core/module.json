@@ -1,0 +1,55 @@
+{
+  "id": "core",
+  "title": "Core",
+  "description": "The dashboard itself: chats, tasks, the model menu and scheduled jobs.",
+  "default": true,
+  "required": true,
+  "order": 0,
+  "requires": {
+    "bins": [
+      {
+        "name": "tmux",
+        "help": "macOS: brew install tmux. Linux: sudo apt-get install -y tmux (or dnf install tmux)"
+      },
+      {
+        "name": "git",
+        "help": "macOS: brew install git. Linux: sudo apt-get install -y git (or dnf install git)"
+      },
+      {
+        "name": "claude",
+        "help": "curl -fsSL https://claude.ai/install.sh | bash"
+      }
+    ]
+  },
+  "plugins": [
+    {
+      "id": "chat-keeper",
+      "path": "plugins/chat-keeper",
+      "version": "1.0.0",
+      "grants": []
+    },
+    {
+      "id": "chat-rename",
+      "path": "plugins/model-catalog",
+      "version": "1.0.0",
+      "grants": [
+        "http.route"
+      ],
+      "note": "id is fixed: the dashboard UI calls /api/p/chat-rename/* for the model picker and chat rename"
+    },
+    {
+      "id": "jobs",
+      "path": "plugins/jobs",
+      "version": "1.0.0",
+      "grants": [
+        "workflows.register",
+        "records.define",
+        "records.write",
+        "ui.panel",
+        "http.route"
+      ]
+    }
+  ],
+  "setup": "setup.mjs",
+  "doctor": "doctor.mjs"
+}

@@ -1,0 +1,1 @@
+{"name":"private-skills","version":"1.0.0","description":"Skills that are safe in private mode: none of them starts another agent, writes shared memory or moves money."}

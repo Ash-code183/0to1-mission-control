@@ -1,0 +1,9 @@
+{
+  "id": "roles",
+  "title": "Agent roles",
+  "description": "The base prompt every task worker gets: definition of done, scope rules, report format.",
+  "default": true,
+  "required": false,
+  "order": 10,
+  "requires": {"modules": ["core"]}
+}

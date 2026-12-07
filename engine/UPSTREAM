@@ -1,0 +1,10 @@
+# Engine source pin. Read by engine/build.sh (shell syntax, no spaces around =).
+# engine-internal: this file names the upstream project. See THIRD_PARTY_NOTICES.md.
+UPSTREAM_REPO=https://github.com/ShreyPaharia/octomux.git
+UPSTREAM_TAG=1.6.2
+UPSTREAM_COMMIT=357a3739f738484b8df06361b0ac6a71daa24a05
+# Version of our build. It must match package.json after patch 0007. The runtime unpacks into
+# <engine home>/runtime/<MC_ENGINE_VERSION>/.
+MC_ENGINE_VERSION=1.6.2-mc.1
+# Bun version that compiles the binary (the upstream 1.6.2 release binary embeds this version).
+BUN_VERSION=1.3.14

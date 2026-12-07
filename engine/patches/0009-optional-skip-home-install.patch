@@ -1,0 +1,52 @@
+From a199d6002467c349250a74265ad5b89d79f7d931 Mon Sep 17 00:00:00 2001
+From: 0to1 Mission Control <engine@0to1.space>
+Date: Mon, 7 Dec 2026 09:20:33 +0000
+Subject: [PATCH 9/9] feat(start): MC_ENGINE_SKIP_HOME_INSTALL=1 keeps start
+ inside the engine home
+
+With the variable set, start does not copy skills or workflows into
+~/.claude, does not write a lazygit config and does not link a CLI into
+~/.local/bin. Unset, the behaviour is unchanged. The product installer
+owns those files and asks the user first.
+---
+ bin/main.js | 15 +++++++++++----
+ 1 file changed, 11 insertions(+), 4 deletions(-)
+
+diff --git a/bin/main.js b/bin/main.js
+index e707604..471c6ca 100755
+--- a/bin/main.js
++++ b/bin/main.js
+@@ -95,7 +95,12 @@ async function runStart(startArgs) {
+ 
+   // Install bundled skills and configs. Skills are version-gated: a stamp
+   // matching this version means nothing to install or update.
+-  if (
++  // MC_ENGINE_SKIP_HOME_INSTALL=1: write nothing outside the engine home (no ~/.claude skills or
++  // workflows, no lazygit config, no CLI link in ~/.local/bin). The product installer owns those.
++  const skipHomeInstall = process.env.MC_ENGINE_SKIP_HOME_INSTALL === '1';
++  if (skipHomeInstall) {
++    assetRoot(); // still unpack the runtime tree
++  } else if (
+     installSkills({
+       source: path.join(assetRoot(), 'plugin', 'skills'),
+       target: path.join(os.homedir(), '.claude', 'skills'),
+@@ -104,11 +109,13 @@ async function runStart(startArgs) {
+   ) {
+     console.log('Installed Mission Control skills for Claude Code');
+   }
+-  installWorkflows();
+-  installLazygitConfig();
++  if (!skipHomeInstall) {
++    installWorkflows();
++    installLazygitConfig();
++  }
+   // npm installs own their bin shim; only the standalone compiled binary needs
+   // to put itself on PATH — and only when nothing else already provides octomux.
+-  if (isCompiled) {
++  if (isCompiled && !skipHomeInstall) {
+     const link = installCliShim({
+       execPath: process.execPath,
+       onPath: Boolean(which('octomux')),
+-- 
+2.50.1
+

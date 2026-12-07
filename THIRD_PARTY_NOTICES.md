@@ -1,0 +1,54 @@
+# Third-party notices
+
+0to1 Mission Control includes or builds on the work below. Each project keeps its own licence.
+
+## The dashboard engine: octomux
+
+The engine that runs the dashboard, the tasks and the agent terminals is built from **octomux**
+(version 1.6.2 at the time of this release) with our patches in `engine/patches/`.
+
+- Project: https://github.com/ShreyPaharia/octomux
+- Licence: MIT
+
+```
+MIT License
+
+Copyright (c) 2026 Shrey Paharia
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+The engine bundles its own dependencies. Their licences are in the engine's source tree and in
+its package manifests.
+
+## Not included, downloaded only when you ask
+
+These are not part of this repository. Setup downloads them only after you say yes.
+
+| Project | Used by | Licence |
+|---|---|---|
+| Brand Video Crew (https://github.com/Ash-code183/brand-video-crew) | `crews-video` module | MIT. Its motion tool, Remotion, has its own licence (https://www.remotion.dev/docs/license) |
+| Playwright and Chromium (https://playwright.dev) | `crews-design` scripts, `tools` module | Apache-2.0 (Playwright); Chromium has its own licences |
+| MCP servers for Tavily, Exa and Context7 | `tools` module | See each project |
+
+## Trademarks
+
+Claude and Claude Code are trademarks of Anthropic. Cursor, Telegram, Tailscale, Venice and the
+other product names in the docs belong to their owners. 0to1 Mission Control is not affiliated
+with them.

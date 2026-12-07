@@ -1,0 +1,94 @@
+# Security
+
+One page. Read it before you run Mission Control on a server.
+
+## The main fact
+
+**The dashboard can start shells on your machine, and it has no login.** Anyone who can reach
+its port can run commands as your user. Every default exists because of this fact.
+
+## What we protect, and from whom
+
+| Asset | Threat | Default that protects it |
+|---|---|---|
+| A shell on your machine | Someone on the network opens the dashboard | Listens on `127.0.0.1` only. `0to1 doctor` warns on `0.0.0.0`. Setup warns and asks before it keeps `0.0.0.0` |
+| Your API keys | An agent, a log or a backup leaks a key | Files are mode 0600 in a 0700 folder. Three scopes. Values are never printed. Backups leave secrets out |
+| Your Claude account | A private chat sends data to it by mistake | Private mode has its own config folder and an egress guard |
+| Your accounts on other sites | An agent types a password or spends money | Agents never type passwords. They write a handoff note and wait. They ask before a deploy, a post, a send or a payment |
+| Your `~/.claude` setup | Setup overwrites your own files | Setup adds one marked block and links named `0to1-*`. Uninstall removes only those |
+
+## Network
+
+- Keep `server.bind` at `127.0.0.1`.
+- For remote access use **Tailscale Serve** (`tailscale serve --bg 7777`) or an SSH tunnel.
+  Both keep the dashboard inside your private network.
+- Never use `tailscale funnel`, a public reverse proxy, or an open firewall port.
+- On Tailscale, every device and user in your network can open the dashboard. If you share your
+  network with other people, limit the server with Tailscale access rules.
+- The browser debugging port that agents use (CDP) is bound to `127.0.0.1` on both machines.
+  Agents close it after use. A CDP port left open is an open door to that browser profile.
+
+## Secrets
+
+- Location: `~/.0to1/secrets/{core,models,tools}.env`.
+- `core` reaches the dashboard and every agent. `models` reaches only the model shims.
+  `tools` reaches only a program started with `0to1 with-tools`.
+- **Limit:** agents run as your user. A scope keeps a key out of an agent's environment. It
+  does not stop an agent that decides to read the file. Do not store a key you cannot afford to
+  lose. Use provider-side spend limits.
+- A `core` key is visible to every agent, every MCP server and every tool that an agent starts.
+- Rotate a key when a machine is lost or a log shows it: `0to1 secret set NAME <scope>`.
+
+## Agents
+
+- Agents run with your user's rights, in git worktrees. A worktree protects your working copy
+  from edits. It is not a sandbox.
+- Prompt injection is real. A web page, an issue or a file can contain text that tells an agent
+  to do something. Review diffs before you merge. Give agents only the repos and keys they need.
+- Run a server install under its own user account, without `sudo` rights where you can.
+
+## Private mode
+
+What it guarantees:
+- A private chat does not use your Claude login. It has its own config folder with no
+  credentials.
+- It loads no hooks, no shared memory and no founder harness. It sends no telemetry.
+- An **egress guard** blocks the Anthropic and Claude hosts and common telemetry hosts.
+  It logs every host the chat contacts. Read the log: `0to1 private egress`.
+
+What it does not guarantee:
+- **The model provider sees your prompts.** "Private" means private from your Claude account,
+  not from the provider. Read the provider's data policy. For full control, use your own endpoint.
+- **MCP servers that you add can still reach the internet.** A search tool sends your query to
+  its service.
+- Tools that an agent runs (curl, git, package managers) follow the same guard only when they
+  use the proxy settings of the session. Treat a private chat as private talk, not as an
+  air-gapped machine.
+- Do not run a private chat from inside a normal chat or task. The dashboard may summarize what
+  it sees with a normal model. Start private chats from the model menu or with `0to1 private`.
+- Agents do not move work to a private model to get around a refusal. This is a rule in the
+  playbook, not a technical lock.
+
+## Telegram
+
+- Only `telegram.ownerId` can give commands. Keep the group private.
+- The bot token is a `tools` secret. One token, one reader.
+- Session text goes through Telegram's servers. Do not send secrets in a topic.
+
+## The laptop bridge
+
+- The server holds an SSH key that can log in to your laptop. Anyone who takes over the server
+  can reach the laptop. Protect the server first.
+- Handoff notes never contain secret values. They contain the command that sets the secret.
+
+## What never ships
+
+- **No automatic replies on your personal messengers.** No agent answers people as you.
+- **No trade execution.** No skill buys, sells or swaps assets.
+- No hosted relay. No analytics. No account with us.
+- No personal data of the authors: `scripts/scrub-check.sh` checks every commit.
+
+## Report a problem
+
+Open a private security advisory on the GitHub repository. Do not open a public issue for a
+vulnerability.

@@ -1,0 +1,31 @@
+name: ci
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.13'
+      - name: System packages the tests call
+        run: sudo apt-get update && sudo apt-get install -y tmux python3
+      - name: Unit tests (cli + modules)
+        run: npm test
+      - name: Telegram client tests
+        working-directory: modules/telegram
+        run: npm ci --include=dev && npm test
+      - name: Release scrub gate (brand + personal data + key shapes)
+        run: bash scripts/scrub-check.sh
+      - name: Secret scan
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
