@@ -1,0 +1,41 @@
+# The stranger test on real machines: install from the public one-liner exactly as the README says,
+# start the dashboard, check it. Runs after each release and on demand. No secrets are used.
+name: public-install
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: [release]
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-14]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.13'
+      - name: Prerequisites (tmux, git)
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then sudo apt-get update && sudo apt-get install -y tmux; else brew install tmux; fi
+      - name: Claude Code from npm
+        run: npm i -g @anthropic-ai/claude-code && claude --version
+      - name: The one-liner
+        run: curl -fsSL https://0to1.space/install.sh | bash -s -- --yes
+      - name: Start and check
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          cat "$HOME/.0to1/state/engine.json"
+          0to1 start || { tail -40 "$HOME/.0to1/logs/engine.log"; exit 1; }
+          curl -fsS http://127.0.0.1:7777/api/health
+          curl -fsS http://127.0.0.1:7777/ | grep -qi '<title>Mission Control'
+          roles=$(curl -fsS http://127.0.0.1:7777/api/agent-roles)
+          for r in orchestrator planner coder reviewer designer; do echo "$roles" | grep -q "$r" || { echo "missing role $r"; exit 1; }; done
+          0to1 stop
