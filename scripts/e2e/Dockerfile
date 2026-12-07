@@ -6,12 +6,12 @@ RUN apt-get update \
 RUN useradd -m -s /bin/bash tester
 USER tester
 ENV HOME=/home/tester
-ENV PATH=/home/tester/.local/bin:/opt/claude:$PATH
+ENV PATH=${HOME}/.local/bin:/opt/claude:$PATH
 # uv for the private proxy (no docker inside the container), and a warm LiteLLM cache so the test
 # measures our code, not a package download.
 ARG LITELLM_VERSION=1.112.2
 RUN curl -LsSf https://astral.sh/uv/install.sh | sh \
- && /home/tester/.local/bin/uvx --from "litellm[proxy]==${LITELLM_VERSION}" litellm --version >/dev/null 2>&1 || true
+ && "$HOME/.local/bin/uvx" --from "litellm[proxy]==${LITELLM_VERSION}" litellm --version >/dev/null 2>&1 || true
 RUN git config --global user.name "E2E" && git config --global user.email "e2e@example.invalid" \
  && git config --global init.defaultBranch main
 WORKDIR /home/tester

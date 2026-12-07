@@ -32,7 +32,7 @@ check "secrets folder is 0700" test "$(stat -c %a "$H/secrets")" = 700
 check "engine binary installed" test -x "$H/bin/mc-engine"
 check "0to1 linked for agents" test -x "$H/bin/0to1"
 check "claude shim installed" test -x "$H/bin/claude"
-for pl in chat-keeper chat-rename jobs handoffs; do check "engine manifest lists plugin $pl" grep -q "id: $pl" "$H/engine/octomux.yml"; done
+for pl in chat-keeper chat-rename jobs handoffs; do check "engine manifest lists plugin $pl" grep -q "id: $pl" "$H/engine/octomux.yml"; done # engine-internal
 check "designer agent linked into ~/.claude/agents" test -L "$HOME/.claude/agents/designer.md"
 check "playbook block added to ~/.claude/CLAUDE.md" grep -q "0to1" "$HOME/.claude/CLAUDE.md"
 check "memory settings for chats written" test -f "$H/memory/settings-chat.json"
