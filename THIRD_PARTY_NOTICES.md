@@ -2,13 +2,14 @@
 
 0to1 Mission Control includes or builds on the work below. Each project keeps its own licence.
 
-## The dashboard engine: octomux
+## The dashboard engine
 
-The engine that runs the dashboard, the tasks and the agent terminals is built from **octomux**
-(version 1.6.2 at the time of this release) with our patches in `engine/patches/`.
+The engine that runs the dashboard, the tasks and the agent terminals is built from an
+MIT-licensed open-source project by Shrey Paharia (version 1.6.2 at the time of this release),
+with our patches in `engine/patches/`.
 
-- Project: https://github.com/ShreyPaharia/octomux
-- Licence: MIT
+- Source we build from: https://github.com/Ash-code183/mc-engine-upstream (a fork of the original)
+- Licence: MIT (full text below)
 
 ```
 MIT License

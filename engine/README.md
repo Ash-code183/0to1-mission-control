@@ -1,13 +1,12 @@
 # engine/ — the dashboard engine build
 
-This folder is engine-internal. It is the only place (with `THIRD_PARTY_NOTICES.md`) that names the
-upstream project.
+This folder is engine-internal.
 
 ## What the engine is
 
 The engine is the dashboard server and its CLI: tasks, chats, tmux sessions, plugins, the web UI.
-It is the open-source MIT project **octomux** (<https://github.com/ShreyPaharia/octomux>), credited
-in `THIRD_PARTY_NOTICES.md`. Our product ships upstream at a pinned commit plus the patches in
+It is an MIT-licensed open-source project by Shrey Paharia (source we build from:
+<https://github.com/Ash-code183/mc-engine-upstream>), credited in `THIRD_PARTY_NOTICES.md`. Our product ships upstream at a pinned commit plus the patches in
 `patches/`, compiled to one binary named `mc-engine`.
 
 | File | Purpose |

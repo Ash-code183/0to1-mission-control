@@ -1,6 +1,6 @@
 # Engine source pin. Read by engine/build.sh (shell syntax, no spaces around =).
-# engine-internal: this file names the upstream project. See THIRD_PARTY_NOTICES.md.
-UPSTREAM_REPO=https://github.com/ShreyPaharia/octomux.git
+# Source we build from (a fork of the upstream project; credits in THIRD_PARTY_NOTICES.md).
+UPSTREAM_REPO=https://github.com/Ash-code183/mc-engine-upstream.git
 UPSTREAM_TAG=1.6.2
 UPSTREAM_COMMIT=357a3739f738484b8df06361b0ac6a71daa24a05
 # Version of our build. It must match package.json after patch 0007. The runtime unpacks into
