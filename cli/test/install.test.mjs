@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { sandbox, REPO, snapshot, REAL_HOME } from './helpers.mjs';
@@ -82,7 +83,9 @@ test('install.sh is valid for bash and for POSIX sh syntax checks', () => {
 });
 
 test('tools module: server list, claude arguments, list parsing', () => {
-  assert.deepEqual(SERVERS.map((s) => [s.name, s.key ?? null]), [['tavily', 'TAVILY_API_KEY'], ['exa', 'EXA_API_KEY'], ['context7', null], ['playwright', null]]);
+  assert.deepEqual(SERVERS.map((s) => [s.name, s.key ?? null]), [['tavily', 'TAVILY_API_KEY'], ['exa', 'EXA_API_KEY'], ['context7', null], ['playwright', null], ['obscura', null]]);
+  // a local program (installed by `0to1 connect obscura`) registers by its path, not via npx
+  assert.deepEqual(mcpAddArgs(SERVERS[4], { app: '/a', home: '/h' }), ['mcp', 'add', '--scope', 'user', 'obscura', '--', '/h/bin/obscura', 'mcp']);
   const args = mcpAddArgs(SERVERS[0], { app: '/opt/app', home: '/data/mc' });
   assert.deepEqual(args, ['mcp', 'add', '--scope', 'user', 'tavily', '-e', 'MC_HOME=/data/mc', '--', '/opt/app/cli/bin/0to1.mjs', 'with-tools', 'npx', '-y', 'tavily-mcp@0.2.22']);
   assert.deepEqual(mcpAddArgs(SERVERS[3], { app: '/a', home: '/h' }).slice(-5), ['npx', '-y', '@playwright/mcp@latest', '--headless', '--isolated']);
@@ -90,7 +93,10 @@ test('tools module: server list, claude arguments, list parsing', () => {
   const listed = parseMcpList('Checking MCP server health...\n\nplaywright: /usr/bin/playwright-mcp --headless - ✓ Connected\ncontext7: https://mcp.context7.com/mcp (HTTP) - ✓ Connected\nplugin:foo:bar: npx x - ✗ Failed to connect\n');
   assert.deepEqual([...listed].sort(), ['context7', 'playwright', 'plugin:foo:bar']);
   assert.deepEqual([...parseMcpList('No MCP servers configured. Use `claude mcp add` to add a server.\n')], []);
-  assert.deepEqual(eligible((k) => k === 'EXA_API_KEY').map((s) => s.name), ['exa', 'context7', 'playwright']);
+  assert.deepEqual(eligible((k) => k === 'EXA_API_KEY').map((s) => s.name), ['exa', 'context7', 'playwright'], 'obscura only once installed');
+  const h = fs.mkdtempSync(path.join(os.tmpdir(), 'mc-tools-'));
+  fs.mkdirSync(path.join(h, 'bin')); fs.writeFileSync(path.join(h, 'bin', 'obscura'), '#!/bin/sh\n', { mode: 0o755 });
+  assert.ok(eligible(() => false, { home: h }).some((s) => s.name === 'obscura'));
 });
 
 test('tools setup: no consent (MC_REGISTER_MCP=0) → nothing is registered', () => {

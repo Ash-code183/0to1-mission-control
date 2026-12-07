@@ -46,6 +46,7 @@ These are not part of this repository. Setup downloads them only after you say y
 | Brand Video Crew (https://github.com/Ash-code183/brand-video-crew) | `crews-video` module | MIT. Its motion tool, Remotion, has its own licence (https://www.remotion.dev/docs/license) |
 | Playwright and Chromium (https://playwright.dev) | `crews-design` scripts, `tools` module | Apache-2.0 (Playwright); Chromium has its own licences |
 | MCP servers for Tavily, Exa and Context7 | `tools` module | See each project |
+| Obscura (https://github.com/h4ckf0r0day/obscura), an optional headless browser for agents. Not vendored: `0to1 connect obscura` downloads the pinned release, or its official Docker image | `tools` module, private mode | Apache-2.0 |
 
 ## Trademarks
 

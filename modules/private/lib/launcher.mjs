@@ -84,8 +84,36 @@ export function privateEnv(baseEnv, { proxy, token, served, context = DEFAULT_CO
 export function writeSettings(ctx) {
   const pp = privatePaths(ctx);
   ensureDir(pp.memory, 0o700);
-  writeJson(pp.settings, { skipDangerousModePermissionPrompt: true, autoMemoryDirectory: pp.memory }, 0o600);
+  writeJson(pp.settings, privateSettings(ctx), 0o600);
   return pp.settings;
+}
+
+/**
+ * Private session settings. All private chats share one memory (autoMemoryDirectory). A local hook
+ * gives them a READ-ONLY view of the normal chats' shared memory (config private.readNormalMemory,
+ * default on) and gives subagents both indexes (subagents never load auto memory). A PreToolUse guard
+ * blocks writes into the normal memory: normal chats run on Claude, so private → normal would leak.
+ */
+export function privateSettings(ctx, node = process.execPath) {
+  const pp = privatePaths(ctx);
+  const bridge = path.join(ctx.app, 'modules', 'private', 'hooks', 'memory-bridge.mjs');
+  const normal = path.join(ctx.paths.memory, 'shared');
+  const readNormal = ctx.get('private.readNormalMemory') === false ? '0' : '1';
+  const q = (s) => `"${String(s).replace(/(["\\$`])/g, '\\$1')}"`;
+  const cmd = (event) => ({
+    type: 'command',
+    command: `${q(node)} ${q(bridge)} --event ${event} --priv ${q(pp.memory)} --normal ${q(normal)} --read-normal ${readNormal}`,
+    timeout: 5,
+  });
+  return {
+    skipDangerousModePermissionPrompt: true,
+    autoMemoryDirectory: pp.memory,
+    hooks: {
+      SessionStart: [{ matcher: 'startup|resume|clear|compact|fork', hooks: [cmd('session')] }],
+      SubagentStart: [{ hooks: [cmd('subagent')] }],
+      PreToolUse: [{ matcher: 'Write|Edit|MultiEdit|NotebookEdit|Bash', hooks: [cmd('pretool')] }],
+    },
+  };
 }
 
 /** Pre-accept onboarding and folder trust in the PRIVATE config only, so an engine chat never stalls on a dialog. */
@@ -133,8 +161,11 @@ export async function mcpServers(ctx) {
       const m = await import(pathToFileURL(mod).href);
       if (typeof m.mcpServers === 'function') servers = await m.mcpServers(ctx, { profile: 'private' });
       else if (Array.isArray(m.SERVERS)) {
-        const list = typeof m.eligible === 'function' ? m.eligible((name) => ctx.secrets.has(name)) : m.SERVERS;
-        servers = Object.fromEntries(list.map((s) => [s.name, { command: 'npx', args: ['-y', s.pkg, ...(s.args ?? [])], secrets: s.key ? [s.key] : [], private: s.private }]));
+        const list = typeof m.eligible === 'function' ? m.eligible((name) => ctx.secrets.has(name), { home: ctx.paths.root }) : m.SERVERS;
+        servers = Object.fromEntries(list.map((s) => [s.name, s.bin
+          // a local program: private mode runs its private variant (egress guard / blocked hosts)
+          ? { command: path.join(ctx.paths.bin, s.privateBin || s.bin), args: [...(s.args ?? [])], private: s.private }
+          : { command: 'npx', args: ['-y', s.pkg, ...(s.args ?? [])], secrets: s.key ? [s.key] : [], private: s.private }]));
       }
     } catch (err) {
       ctx.log.warn(`tools module: MCP servers not loaded (${err.message})`);

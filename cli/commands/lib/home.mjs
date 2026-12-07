@@ -23,12 +23,19 @@ export function appVersion(app) {
   return readJson(path.join(app, 'package.json'), {}).version || '0.0.0';
 }
 
-/** 'laptop' (a person sits at it) or 'server'. Override with MC_MACHINE. */
-export function machineKind(env = process.env, platform = process.platform) {
+/**
+ * 'laptop' (a person sits at it) or 'server'. Order: MC_MACHINE, then the answer saved by setup
+ * (config machine.kind), then what the machine looks like.
+ */
+export function machineKind(env = process.env, platform = process.platform, saved = '') {
   if (env.MC_MACHINE === 'server' || env.MC_MACHINE === 'laptop') return env.MC_MACHINE;
+  if (saved === 'server' || saved === 'laptop') return saved;
   if (platform === 'darwin') return 'laptop';
   return env.DISPLAY || env.WAYLAND_DISPLAY ? 'laptop' : 'server';
 }
+
+/** machineKind for a ctx: honours the answer saved by setup. */
+export const kindOf = (ctx) => machineKind(process.env, ctx.platform, ctx.get('machine.kind'));
 
 const stateFile = (p) => path.join(p.state, 'setup.json');
 export const loadSetupState = (p) => readJson(stateFile(p), {});

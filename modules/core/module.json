@@ -50,6 +50,11 @@
       ]
     }
   ],
+  "claude": {
+    "skills": [
+      "claude/skills/*"
+    ]
+  },
   "setup": "setup.mjs",
   "doctor": "doctor.mjs"
 }

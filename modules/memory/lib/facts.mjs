@@ -270,16 +270,23 @@ export function discoverMemoryDirs(claudeDir, { exclude = [] } = {}) {
 }
 
 /** The two `--settings` files the model shim adds. See the Claude Code hooks reference for the schema. */
-export function buildSettings({ home, app, kind, shared = true }) {
+export function buildSettings({ home, app, kind, shared = true, node = process.execPath }) {
   const d = memDirs(home);
   const hook = path.join(app, 'modules', 'memory', 'hooks', 'session-start.mjs');
   const q = (s) => `"${s.replace(/(["\\$`])/g, '\\$1')}"`;
+  // Absolute node: agent terminals can be login shells whose PATH misses it.
+  const cmd = (extra) => `${q(node)} ${q(hook)} --kind ${kind} --home ${q(home)}${extra}`;
   const settings = {};
   if (kind === 'chat' && shared) settings.autoMemoryDirectory = d.shared;
   settings.hooks = {
     SessionStart: [{
       matcher: 'startup|resume|clear|compact|fork',
-      hooks: [{ type: 'command', command: `node ${q(hook)} --kind ${kind} --home ${q(home)}`, timeout: 5 }],
+      hooks: [{ type: 'command', command: cmd(''), timeout: 5 }],
+    }],
+    // Subagents never load auto memory (Claude Code docs, "Subagents": What loads at startup), but a
+    // SubagentStart hook can add context to them: give them the shared index + roster.
+    SubagentStart: [{
+      hooks: [{ type: 'command', command: cmd(' --event subagent'), timeout: 5 }],
     }],
   };
   return settings;

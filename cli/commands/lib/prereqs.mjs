@@ -38,6 +38,8 @@ export function installHint(name, pm = packageManager()) {
       return 'curl -fsSL https://claude.ai/install.sh | bash   (or: npm install -g @anthropic-ai/claude-code)';
     case 'docker':
       return pm === 'brew' ? 'brew install --cask docker' : 'https://docs.docker.com/engine/install/';
+    case 'python3':
+      return pm === 'brew' ? 'brew install python' : PKG[pm]('python3');
     case 'uv':
       return pm === 'brew' ? 'brew install uv' : 'curl -LsSf https://astral.sh/uv/install.sh | sh';
     default:
@@ -68,7 +70,7 @@ export function checkPrereqs(ctx) {
     detail = ok ? r.stdout.trim().split('\n')[0] : `claude --version failed (exit ${r.code})`;
   }
   out.push({ name: 'claude CLI', ok, detail, fix: installHint('claude', pm) });
-  for (const bin of ['docker', 'uv']) {
+  for (const bin of ['docker', 'uv', 'python3']) {
     const at = ctx.which(bin);
     out.push({ name: `${bin} (optional)`, ok: true, warn: !at, detail: at || 'not found. Some modules need it.', fix: at ? undefined : installHint(bin, pm) });
   }

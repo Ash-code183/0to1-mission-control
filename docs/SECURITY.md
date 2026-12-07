@@ -20,8 +20,9 @@ its port can run commands as your user. Every default exists because of this fac
 ## Network
 
 - Keep `server.bind` at `127.0.0.1`.
-- For remote access use **Tailscale Serve** (`tailscale serve --bg 7777`) or an SSH tunnel.
+- For remote access use **Tailscale Serve** (`sudo tailscale serve --bg 7777`) or an SSH tunnel.
   Both keep the dashboard inside your private network.
+  Steps: [ONBOARDING.md](ONBOARDING.md#open-the-dashboard-from-another-device).
 - Never use `tailscale funnel`, a public reverse proxy, or an open firewall port.
 - On Tailscale, every device and user in your network can open the dashboard. If you share your
   network with other people, limit the server with Tailscale access rules.
@@ -30,6 +31,8 @@ its port can run commands as your user. Every default exists because of this fac
 
 ## Secrets
 
+- **Keys enter at a hidden prompt only:** `0to1 setup`, `0to1 connect <service>` or `0to1 secret set`. No command takes a secret as an argument. Without a terminal, a command reads a secret from its environment variable; set that from a secret manager, not by typing it on a command line.
+- **An AI agent that sets up Mission Control never handles a key.** It gives you the command (in Claude Code: `! 0to1 connect tavily`) or writes a handoff with the command. The reports for agents (`0to1 setup --plan --json`, `--status --json`) hold names and true/false, never values. Rules: [AGENTS.md](../AGENTS.md).
 - Location: `~/.0to1/secrets/{core,models,tools}.env`.
 - `core` reaches the dashboard and every agent. `models` reaches only the model shims.
   `tools` reaches only a program started with `0to1 with-tools`.
@@ -55,6 +58,13 @@ its port can run commands as your user. Every default exists because of this fac
 - For sessions the dashboard starts, and only those, Mission Control answers Claude's first-run
   questions up front: the first-run wizard, "Do you trust this folder?" (for that session's folder
   only) and the one-time skip-permissions warning. Sessions you start yourself are not touched.
+
+## Web tools
+
+- A search tool sends each query to its service (Tavily, Exa). Do not let agents search for secrets.
+- **Obscura** (optional, `0to1 connect obscura`) is a third-party program. Setup downloads a pinned release and checks it against the release's SHA256SUMS file, or uses the official Docker image pinned by digest. It is not part of this repository; read its licence and code before you rely on it.
+- Obscura's stealth mode is only for public pages that block headless browsers. Agents never use it to get past a login, a paywall, a CAPTCHA, a rate limit or a site's terms. This is a rule in the agent instructions, not a technical lock.
+- For a login or a CAPTCHA, agents use the headed browser on your laptop and you type. Agents never type passwords.
 
 ## Private mode
 

@@ -130,11 +130,11 @@ export function renderIndex(home, { maxLines = 200 } = {}) {
  *   kind 'task' → roster + shared index
  * Returns '' when there is nothing to say, or when the folder is private.
  */
-export function buildContext({ home, kind = 'chat', cwd = '', roster = 10, now = Date.now() }) {
+export function buildContext({ home, kind = 'chat', cwd = '', roster = 10, now = Date.now(), subagent = false }) {
   if (isPrivateFolder(home, cwd)) return '';
   const parts = [];
   const r = renderRoster(recentChats(home, { limit: roster, excludeId: chatIdFromCwd(home, cwd) }), { now });
-  if (kind === 'task') {
+  if (kind === 'task' || subagent) {  // subagents never load auto memory: always give them the index
     const idx = renderIndex(home);
     if (idx) parts.push(idx);
   }
@@ -145,6 +145,6 @@ export function buildContext({ home, kind = 'chat', cwd = '', roster = 10, now =
 }
 
 /** The JSON a SessionStart hook prints to add context (Claude Code hooks reference, "SessionStart decision control"). */
-export function hookOutput(additionalContext) {
-  return { hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext } };
+export function hookOutput(additionalContext, hookEventName = 'SessionStart') {
+  return { hookSpecificOutput: { hookEventName, additionalContext } };
 }

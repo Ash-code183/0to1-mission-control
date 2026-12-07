@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { log } from '../lib/log.mjs';
 import { parseFlags } from './lib/args.mjs';
-import { machineKind } from './lib/home.mjs';
+import { kindOf } from './lib/home.mjs';
 
 export default {
   name: 'open',
@@ -13,7 +13,7 @@ export default {
     const url = ctx.engine.url();
     console.log(url);
     if (flags.print || process.env.MC_NO_OPEN === '1') return 0;
-    if (machineKind() !== 'laptop') {
+    if (kindOf(ctx) !== 'laptop') {
       const { port } = ctx.config.server;
       log.dim(`This machine has no desktop. From your laptop: ssh -L ${port}:127.0.0.1:${port} <this-server>  then open http://127.0.0.1:${port}`);
       return 0;

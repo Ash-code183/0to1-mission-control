@@ -358,7 +358,9 @@ test('config files: settings, private Claude config, context text', () => {
   const ctx = newCtx();
   const pp = privatePaths(ctx);
   const s = JSON.parse(fs.readFileSync(writeSettings(ctx), 'utf8'));
-  assert.deepEqual(s, { skipDangerousModePermissionPrompt: true, autoMemoryDirectory: path.join(ctx.paths.private, 'memory') });
+  assert.equal(s.skipDangerousModePermissionPrompt, true);
+  assert.equal(s.autoMemoryDirectory, path.join(ctx.paths.private, 'memory'));
+  assert.deepEqual(Object.keys(s.hooks), ['SessionStart', 'SubagentStart', 'PreToolUse'], 'private memory bridge + write guard');
   assert.ok(!pp.memory.startsWith(ctx.paths.memory)); // private memory is apart from normal chat memory
   const dir = prepareClaudeConfig(ctx, '/work/project');
   assert.equal(dir, path.join(ctx.paths.private, 'claude'));

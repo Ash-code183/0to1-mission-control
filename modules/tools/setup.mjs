@@ -2,7 +2,7 @@
 // Idempotent: it reads `claude mcp list` first and skips every name that is already there.
 import fs from 'node:fs';
 import path from 'node:path';
-import { SERVERS, mcpAddArgs, parseMcpList } from './servers.mjs';
+import { SERVERS, mcpAddArgs, parseMcpList, binInstalled } from './servers.mjs';
 
 const stateFile = (ctx) => path.join(ctx.paths.state, 'tools-mcp.json');
 
@@ -38,6 +38,7 @@ export async function setup(ctx) {
       ctx.log.dim(`  ${s.name}: skipped, no ${s.key}. Add it: 0to1 secret set ${s.key}   then: 0to1 setup`);
       continue;
     }
+    if (!binInstalled(s, ctx.paths.root)) { ctx.log.dim(`  ${s.name}: not installed. Install it: 0to1 connect ${s.name}`); continue; }
     if (have.has(s.name)) { ctx.log.dim(`  ${s.name}: already registered.`); continue; }
     const r = ctx.sh('claude', mcpAddArgs(s, { app: ctx.app, home: ctx.paths.root }), { timeout: 60000 });
     if (r.code === 0) { registered.add(s.name); ctx.log.ok(`Registered MCP server ${s.name}.`); }

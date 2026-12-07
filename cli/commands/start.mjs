@@ -8,6 +8,21 @@ import { log } from '../lib/log.mjs';
 import { parseFlags } from './lib/args.mjs';
 import { ensureHome } from './lib/home.mjs';
 import { writeEngineManifest, engineStartArgs, linkRoles } from './lib/enginefile.mjs';
+import { engineTmuxSocket } from '../lib/engine.mjs';
+
+/**
+ * The agents' terminals show a tmux status bar whose left side is the session name (an engine-internal
+ * name). Show the product name there instead. Best effort: never fails a start.
+ */
+export function brandTmux(ctx) {
+  try {
+    const sock = engineTmuxSocket(ctx.paths);
+    const set = (k, v) => ctx.sh('tmux', ['-S', sock, 'set-option', '-g', k, v], { timeout: 5000 });
+    set('status-left', ' Mission Control ');
+    set('status-left-length', '20');
+    set('set-titles-string', 'Mission Control: #W');
+  } catch { /* cosmetic */ }
+}
 import { ENGINE_ID, running, startBackground, stopProc, serviceDefs, serviceEnv, pidFile, logFile } from './lib/proc.mjs';
 import { installedMode, controlService } from './lib/svc.mjs';
 
@@ -88,7 +103,7 @@ async function runForeground(ctx, mods, only) {
   child.on('exit', () => { exited = true; });
   if (child.pid) writeJson(pidFile(ctx.paths, ENGINE_ID), { pid: child.pid, started: new Date().toISOString(), match: 'mc-engine', cmd: bin }, 0o600);
   waitForEngine(ctx, { stopIf: () => exited }).then((up) => {
-    if (up) { reportRoles(linkRoles(ctx.paths, mods, ctx.app)); log.ok(`Mission Control is running: ${ctx.engine.url()}`); }
+    if (up) { reportRoles(linkRoles(ctx.paths, mods, ctx.app)); brandTmux(ctx); log.ok(`Mission Control is running: ${ctx.engine.url()}`); }
   });
   const code = await waitChild(child);
   fs.rmSync(pidFile(ctx.paths, ENGINE_ID), { force: true });
@@ -157,7 +172,7 @@ export default {
     if (flags.prepare) { prepare(ctx); return 0; }           // used by the systemd unit before start
     if (flags['link-roles']) {                               // used by the systemd unit after start
       const mods = enabledModules(ctx.config, ctx.app);
-      if (await waitForEngine(ctx)) reportRoles(linkRoles(ctx.paths, mods, ctx.app));
+      if (await waitForEngine(ctx)) { reportRoles(linkRoles(ctx.paths, mods, ctx.app)); brandTmux(ctx); }
       return 0;
     }
     if (flags.foreground) return runForeground(ctx, prepare(ctx), flags.only);

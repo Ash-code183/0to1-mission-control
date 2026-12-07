@@ -68,13 +68,15 @@ test('setup writes the chat and task settings files', async () => {
   assert.equal('autoMemoryDirectory' in task, false, 'task workers keep per-repo memory');
 
   for (const [kind, s] of [['chat', chat], ['task', task]]) {
-    assert.deepEqual(Object.keys(s.hooks), ['SessionStart']);
+    assert.deepEqual(Object.keys(s.hooks), ['SessionStart', 'SubagentStart']);
+    assert.match(s.hooks.SubagentStart[0].hooks[0].command, /--event subagent$/);
     const group = s.hooks.SessionStart[0];
     assert.equal(group.matcher, 'startup|resume|clear|compact|fork');
     assert.equal(group.hooks.length, 1);
     assert.equal(group.hooks[0].type, 'command');
     assert.equal(group.hooks[0].timeout, 5);
-    assert.match(group.hooks[0].command, new RegExp(`^node ".*modules/memory/hooks/session-start\\.mjs" --kind ${kind} --home "`));
+    // absolute node path (agent terminals can be login shells whose PATH misses node)
+    assert.match(group.hooks[0].command, new RegExp(`^"/[^"]*node[^"]*" ".*modules/memory/hooks/session-start\\.mjs" --kind ${kind} --home "`));
     assert.ok(group.hooks[0].command.includes(t.home));
   }
   assert.ok(fs.existsSync(path.join(shared, 'MEMORY.md')));
@@ -420,4 +422,16 @@ test('cli: garden summarizes with the injected model, then tidies the index', as
   assert.ok(fs.existsSync(path.join(t.home, 'memory', 'chats', 'chat1.md')));
   assert.ok(readIndex(path.join(t.home, 'memory', 'shared')).includes('- [Answer tone](tone.md) — short answers'));
   assert.ok(JSON.parse(fs.readFileSync(path.join(t.home, 'state', 'memory-summarize.json'), 'utf8')).lastRun);
+});
+
+
+test('subagent hook: subagents get the shared index even in a chat (they never load auto memory)', async () => {
+  const { buildContext, hookOutput } = await import('../lib/roster.mjs');
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'mc-mem-sub-'));
+  fs.mkdirSync(path.join(home, 'memory', 'shared'), { recursive: true });
+  fs.writeFileSync(path.join(home, 'memory', 'shared', 'MEMORY.md'), '- [Codeword](codeword.md) — PELICAN-7\n');
+  const chatCwd = path.join(home, 'engine', 'chats', 'c1');
+  assert.doesNotMatch(buildContext({ home, kind: 'chat', cwd: chatCwd }), /PELICAN-7/, 'main chat session: Claude loads the index itself');
+  assert.match(buildContext({ home, kind: 'chat', cwd: chatCwd, subagent: true }), /PELICAN-7/);
+  assert.equal(hookOutput('x', 'SubagentStart').hookSpecificOutput.hookEventName, 'SubagentStart');
 });

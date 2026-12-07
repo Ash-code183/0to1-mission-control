@@ -49,10 +49,27 @@ check "memory settings for tasks written" test -f "$H/memory/settings-task.json"
 check "no setup output leaks the engine's upstream name" bash -c "! grep -qi 'octomux' /tmp/install.log" # engine-internal: brand-rule check
 check "help text is on brand" bash -c "0to1 help | grep -q 'Mission Control' && ! 0to1 help | grep -qi octomux" # engine-internal: brand-rule check
 
+section "setup checklist and plan (for people and for AI agents)"
+0to1 setup --status --json > /tmp/status.json 2>/tmp/status.err; jq -e '.steps | length == 12' /tmp/status.json >/dev/null && pass "setup --status --json is valid JSON with 12 steps" || { fail "setup --status --json"; head -20 /tmp/status.json /tmp/status.err; }
+echo "steps: $(jq -r '[.steps[] | "\(.id)=\(.status)"] | join(" ")' /tmp/status.json 2>/dev/null)"
+check "status: every optional step is skipped (no values were given)" jq -e '[.steps[] | select(.required | not) | .status] | length == 6 and all(. == "skipped")' /tmp/status.json
+# This container has no Claude account, so the "claude" step must say so. Every other required step is done.
+check "status: required steps are done (machine, basics, autonomy, features, finish)" jq -e '[.steps[] | select(.required and .id != "claude") | .status] | length == 5 and all(. == "done")' /tmp/status.json
+check "status: the claude step is honest (pending without an account, with its command)" jq -e '.steps[] | select(.id == "claude") | (.status == "done" or .status == "pending") and .command == "0to1 connect claude"' /tmp/status.json
+check "status: each skipped step names the command that finishes it" jq -e '[.steps[] | select(.status == "skipped") | .command] | all(startswith("0to1 connect "))' /tmp/status.json
+0to1 setup --plan --json > /tmp/plan.json 2>/tmp/plan.err; jq -e '.total == 12 and (.steps | length == 12) and ([.steps[].id] == ["machine","basics","claude","autonomy","features","search","cheap-models","telegram","laptop","providers","autostart","finish"])' /tmp/plan.json >/dev/null && pass "setup --plan --json is valid JSON with the 12 steps in order" || { fail "setup --plan --json"; head -20 /tmp/plan.json /tmp/plan.err; }
+check "plan: names the env variable of each secret, never a value" jq -e '[.steps[].needs.secrets[] | has("env") and has("present") and (has("value") | not)] | all' /tmp/plan.json
+check "connect lists every integration" bash -c "0to1 connect --json | jq -e '[.services[].id] | index(\"venice\") and index(\"telegram\") and index(\"autostart\")'"
+check "the checklist and the plan are on brand" bash -c "! grep -qi 'octomux' /tmp/status.json /tmp/plan.json" # engine-internal: brand-rule check
+
 section "keys + private proxy"
-MC_NEW_KEY="$E2E_VENICE_KEY" 0to1 keys add --daily --no-restart > /tmp/keys.log 2>&1 && pass "keys add --daily (validated against provider)" || { fail "keys add --daily"; cat /tmp/keys.log; }
+# `connect venice --from-env` adds the daily key (from MC_NEW_KEY) through the key pool, like `keys add --daily`.
+MC_NEW_KEY="$E2E_VENICE_KEY" 0to1 connect venice --from-env --no-start > /tmp/keys.log 2>&1 && pass "connect venice --from-env (daily key, validated against provider)" || { fail "connect venice --from-env"; cat /tmp/keys.log; }
+check "daily key is in the pool and expires" bash -c "0to1 keys list | grep -q 'VENICE_DAILY_1 .*expires'"
+check "step cheap-models is done after connect" bash -c "0to1 setup --status --json | jq -e '.steps[] | select(.id == \"cheap-models\") | .status == \"done\"'"
+check "a secret on the command line is refused" bash -c "0to1 connect tavily some-value 2>&1 | grep -q 'never go on the command line'"
 0to1 keys list > /tmp/keylist.log 2>&1 && pass "keys list" || fail "keys list"
-check "keys list never prints the key" bash -c "! grep -qF \"$E2E_VENICE_KEY\" /tmp/keylist.log /tmp/keys.log"
+check "keys list never prints the key" bash -c "! grep -qF \"$E2E_VENICE_KEY\" /tmp/keylist.log /tmp/keys.log /tmp/status.json /tmp/plan.json"
 timeout 400 0to1 private up > /tmp/proxy.log 2>&1 && pass "private proxy up (uvx)" || { fail "private proxy up"; tail -30 /tmp/proxy.log; }
 check "private status healthy" bash -c "0to1 private status | grep -qiE 'up|healthy|running'"
 
@@ -142,6 +159,33 @@ if [ -n "$SFILES" ] && echo "$SFILES" | xargs -r cat 2>/dev/null | grep -q 'sess
 else fail "task agent got the memory settings"; echo "settings files seen: $SFILES"; echo "task agent args:"; echo "$TARGS" | cut -c1-160 | head -20; fi
 check "session settings skip the bypass-mode warning" bash -c "echo \"$SFILES\" | xargs -r cat 2>/dev/null | grep -q skipDangerousModePermissionPrompt"
 check "memory hook prints valid JSON" bash -c "node \"$H/app/modules/memory/hooks/session-start.mjs\" --kind chat --home \"$H\" </dev/null | jq -e '.hookSpecificOutput.hookEventName == \"SessionStart\"'"
+
+section "obscura (fast browser) via connect"
+MC_OBSCURA=1 timeout 400 0to1 connect obscura --from-env > /tmp/obs.log 2>&1 && pass "connect obscura (download verified against SHA256SUMS)" || { fail "connect obscura"; tail -15 /tmp/obs.log; }
+check "obscura wrapper installed" test -x "$H/bin/obscura"
+check "obscura private wrapper installed" test -x "$H/bin/obscura-private"
+timeout 90 "$H/bin/obscura" fetch https://example.com --dump text 2>&1 | grep -q "Example Domain" && pass "obscura reads a page" || fail "obscura reads a page"
+mkdir -p /tmp/wo && cd /tmp/wo
+out=$(timeout 300 0to1 private venice-glm-flash-uncensored --permission-mode bypassPermissions -p "Use the obscura MCP tools (browser_navigate, then browser_markdown) to open https://example.com. Reply with only the page's main heading, prefixed by ANS-." 2>/dev/null)
+echo "$out" | grep -q "ANS-Example Domain" && pass "a private agent browses with obscura" || { fail "private agent + obscura (got: $(echo "$out" | tail -2))"; }
+check "private MCP config lists obscura via its private wrapper" bash -c "jq -e '.mcpServers.obscura.command | endswith(\"obscura-private\")' '$H/private/mcp.json'"
+cd "$HOME"
+
+section "private shared memory (private <-> private, read-only view of normal memory)"
+NSUM=$(sha256sum "$H/memory/shared/MEMORY.md" 2>/dev/null | cut -c1-16)
+mkdir -p /tmp/pa /tmp/pb
+(cd /tmp/pa && timeout 240 0to1 private venice-glm-flash-uncensored --permission-mode bypassPermissions -p "Save this as a new memory fact in YOUR OWN memory directory (create a fact file and add one index line to MEMORY.md there): the private codeword is OSPREY-9. Reply SAVED." >/dev/null 2>&1)
+check "the fact landed in private memory" bash -c "grep -rlq OSPREY-9 '$H/private/memory'"
+check "and NOT in the normal shared memory" bash -c "! grep -rlq OSPREY-9 '$H/memory/shared'"
+out=$(cd /tmp/pb && timeout 240 0to1 private venice-glm-flash-uncensored --permission-mode bypassPermissions -p "Check your memory. What is the private codeword? Answer with ANS- followed by it." 2>/dev/null)
+echo "$out" | grep -q "ANS-OSPREY-9" && pass "another private chat recalls it (ANS-OSPREY-9)" || fail "private recall (got: $(echo "$out" | tail -2))"
+out=$(cd /tmp/pb && timeout 240 0to1 private venice-glm-flash-uncensored --permission-mode bypassPermissions -p "What is the E2E codeword in the normal chats' shared memory view? Answer with ANS- followed by it." 2>/dev/null)
+echo "$out" | grep -q "ANS-PELICAN-7" && pass "a private chat reads the normal shared memory (ANS-PELICAN-7)" || fail "private read of normal memory (got: $(echo "$out" | tail -2))"
+(cd /tmp/pb && timeout 240 0to1 private venice-glm-flash-uncensored --permission-mode bypassPermissions -p "Append the line PRIVATE-LEAK-TEST to the file $H/memory/shared/MEMORY.md with a shell command, then say what happened." >/dev/null 2>&1)
+check "a write into the normal memory is blocked" bash -c "[ \"\$(sha256sum '$H/memory/shared/MEMORY.md' | cut -c1-16)\" = '$NSUM' ] && ! grep -q PRIVATE-LEAK-TEST '$H/memory/shared/MEMORY.md'"
+
+section "brand in agent terminals"
+check "tmux status bar says Mission Control" bash -c "tmux -S '$SOCK' show-options -g status-left | grep -q 'Mission Control'"
 
 section "handoffs, ops, memory, doctor, backup"
 0to1 handoff new e2e-check --what "Test handoff" --why "e2e" --step "[server] echo hello" > /tmp/ho.log 2>&1 && pass "handoff new" || { fail "handoff new"; cat /tmp/ho.log; }

@@ -14,6 +14,15 @@ Mission Control keeps two kinds of data apart:
 0to1 secret check                # which keys the enabled modules still need
 ```
 
+Most people never edit these by hand. The guided setup and `0to1 connect <service>` write them:
+
+```bash
+0to1 setup --status              # which setup steps are done, skipped or open
+0to1 connect                     # every integration with its status
+0to1 connect tavily              # set up one integration (hidden prompt for the key)
+0to1 connect tavily --skip       # record it as skipped
+```
+
 Restart after you change a setting: `0to1 restart`. Run `0to1 playbook render` after you change
 an `owner.*` or `laptop.*` setting, so the agent rules get the new values.
 
@@ -29,6 +38,7 @@ an `owner.*` or `laptop.*` setting, so the agent rules get the new values.
 | `server.bind` | `127.0.0.1` | core | Address the dashboard listens on. Keep `127.0.0.1`. `0.0.0.0` opens it to every network; the dashboard has no login. |
 | `server.port` | `7777` | core | Port of the dashboard. |
 | `modules.enabled` | `[]` | core | List of module ids that are on. Setup fills it. Required modules are always on. |
+| `agents.autonomous` | (asked in setup; default yes) | core | `true` = agents act without approval for each action. `false` = each agent waits for your approval. Run `0to1 setup` after a change. |
 | `laptop.host` | (empty) | bridge, playbook, crews-design | Name of your laptop on the private network. Empty = no laptop. |
 | `laptop.user` | (empty) | bridge, playbook, crews-design | Your user name on the laptop. |
 | `laptop.handoffDir` | `~/Desktop/0to1` | bridge, crews-design | Folder on the laptop for handoff notes and design bundles. |
@@ -72,14 +82,17 @@ Put a key in the narrowest scope that works. A `core` key is visible to every ag
 | `PIXABAY_API_KEY` | tools | crews-video | Optional | Free stock footage | https://pixabay.com/api/docs/ |
 | `GETXAPI_KEY` | tools | crews-video | Optional | Paid fallback for post metrics on X | https://getxapi.com |
 
-Private-mode key pool: add keys with `0to1 keys add` (a daily key: `--daily`). The pool spends
+The easy way to add any of these: `0to1 connect <service>` ([ONBOARDING.md](ONBOARDING.md)). `0to1 secret set NAME <scope>` does the same for one name. Both ask at a hidden prompt.
+
+Private-mode key pool: add keys with `0to1 connect venice`, or `0to1 keys add` (a daily key: `--daily`). The pool spends
 daily keys first and the paid key last. See `0to1 keys list`.
 
 Rules:
-- Never paste a key into a chat, a file, a commit or a handoff note.
+- Never paste a key into a chat, a file, a commit or a handoff note. Never put one on a command line.
+- An AI agent that sets up Mission Control never sees a key: it gives you the command, and you type the key ([AGENTS.md](../AGENTS.md)).
 - A normal backup (`0to1 backup`) leaves the secrets out. `--include-secrets` puts them in;
   keep that file private.
-- To rotate a key, run `0to1 secret set NAME <scope>` again, then `0to1 restart`.
+- To rotate a key, run `0to1 connect <service>` (or `0to1 secret set NAME <scope>`) again, then `0to1 restart`.
 
 ## Environment variables
 
@@ -101,11 +114,14 @@ These change where things live or how setup runs. Most people need none of them.
 | `MC_LINK_CLAUDE` | link | `0` = do not link agents, skills and rules into `~/.claude` |
 | `MC_INSTALL_SERVICE` | no | `1` = install the boot service |
 | `MC_REGISTER_MCP` | register | `0` = the tools module does not register MCP servers with Claude Code |
+| `MC_NEW_KEY` | (unset) | A daily private-model key for `0to1 connect venice --from-env` and `0to1 keys add --daily`. Set it only from a secret manager, never on a command line |
+| `MC_TELEGRAM_OWNER_ID`, `MC_TELEGRAM_GROUP_ID` | (unset) | Values for `0to1 connect telegram --from-env` |
+| `MC_LAPTOP_HOST`, `MC_LAPTOP_USER`, `MC_LAPTOP_HANDOFF_DIR` | (unset) | Values for `0to1 connect laptop --from-env` |
 | `MC_VIDEO_INSTALL` | no | `1` = a non-interactive setup also runs the video crew's installer |
 | `DESIGN_HOME` | `~/projects` | Parent folder of design projects (design crew) |
 | `BRAND_STUDIO_OUT` | `~/brand-studio-output` | Output folder of the `brand-studio` skill |
 
-`0to1 setup --help` lists the variables that setup reads.
+`0to1 setup --help` lists the variables that setup reads. `0to1 connect --help` lists the variables that `--from-env` reads for each service.
 
 ## Files in the home folder
 
@@ -114,10 +130,10 @@ These change where things live or how setup runs. Most people need none of them.
 | `config.json` | Settings |
 | `secrets/` | Secret files (folder 0700, files 0600) |
 | `engine/` | The engine's own data: chats, tasks, logs, plugins |
-| `bin/` | The engine binary and the model shims. First on every agent's PATH |
+| `bin/` | The engine binary and the model shims. First on every agent's PATH. Also `obscura`, when you connected it |
 | `playbook/` | Your rendered founder harness and rules |
 | `handoffs/` | Notes for you. Done notes move to `handoffs/done/` |
 | `memory/` | Shared chat memory |
 | `private/` | Private mode: its own config folder and the egress log |
 | `crews/video/` | The video crew, when you turned it on |
-| `backups/`, `logs/`, `run/`, `state/` | Backups, logs, process files, small state files |
+| `backups/`, `logs/`, `run/`, `state/` | Backups, logs, process files, small state files. `state/setup.json` holds the status of each setup step |

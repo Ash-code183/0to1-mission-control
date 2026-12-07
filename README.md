@@ -1,39 +1,58 @@
 # 0to1 Mission Control
 
-Run a company of Claude Code agents on your own laptop or server. Mission Control gives you one
-dashboard for chats, coding tasks and scheduled jobs. Agents plan, build, review and report in
-plain English. You use your own Claude account and your own keys. Nothing runs in our cloud,
-because there is no cloud: every part runs on your machine. By [0to1.space](https://0to1.space).
+Mission Control is a self-hosted dashboard that runs Claude Code agents for you: chats, coding
+tasks and crews of agents that plan, build, review and report in plain English. It runs on your
+own laptop or server, with your own Claude account and your own keys. It is for founders and
+small teams who want many agents at work without a hosted service in the middle.
+By [0to1.space](https://0to1.space).
 
-<!-- screenshot placeholder: docs/img/dashboard.png (the dashboard with two tasks and one chat) -->
-> _Screenshot: coming with the first release._
+![The Tasks board: backlog, in progress and human review](docs/img/tasks.png)
 
-## Quick start (about 60 seconds)
+## What you get
 
-You need: macOS or Linux, Node.js 22.13 or newer, `git`, `tmux`, and
-[Claude Code](https://claude.com/claude-code) with a Claude account.
+- **Chats.** One agent per chat, for questions, research and plans. Each chat is a live terminal.
+- **Tasks.** Coding work in its own git worktree and branch, with a board, a terminal and a diff view.
+- **Crews and roles.** Planner, reviewer, orchestrator, designer and design reviewer. A video crew is optional.
+- **A model per chat.** Your Claude plan by default. Private or cheap models, or another provider, from one menu.
+- **Handoffs.** When an agent needs you (a login, `sudo`, a payment), it writes a note with the exact steps.
+- **Schedules.** Start an agent on a timer: a morning plan, a weekly update, your own prompt.
+- **Telegram.** Run and watch agents from your phone: one topic per session, approve buttons.
+- **Ops alerts.** One message when something breaks and one when it is fixed: disk, keys, backups.
+- **Shared chat memory.** A fact you teach one chat is known to the next chat.
+- **Nothing hosted.** There is no cloud of ours. Every part runs on your machine.
 
-**On your laptop**
+## Install in 5 minutes
+
+You need macOS or Linux, Node.js 22.13 or newer, `git`, `tmux`, and
+[Claude Code](https://claude.com/claude-code) with a Claude account. Setup checks these for
+you and prints the install command for each missing one.
+
+### On your laptop
 
 ```bash
 curl -fsSL https://0to1.space/install.sh | bash
+```
+
+The installer starts the guided setup. At the end, open the dashboard:
+
+```bash
 0to1 open
 ```
 
-The installer asks a few questions, then starts the dashboard at `http://127.0.0.1:7777`.
+### On a server (VPS)
 
-**On a server (VPS)**
+Use a normal user, not `root`.
 
 ```bash
 curl -fsSL https://0to1.space/install.sh | bash
-0to1 service install      # start at boot
 ```
 
-Setup asks for a Claude token. Make one on any machine with `claude setup-token`.
-To open the dashboard from your laptop or phone, use Tailscale Serve. Never open the port to
-the internet. Steps: [docs/ONBOARDING.md](docs/ONBOARDING.md).
+Setup asks for a Claude token. Make one on a machine that has a browser: `claude setup-token`.
+The dashboard listens on `127.0.0.1` only. To open it from your laptop or phone, use Tailscale
+Serve or an SSH tunnel. **Never open the port to the internet.**
+Steps: [docs/ONBOARDING.md](docs/ONBOARDING.md#open-the-dashboard-from-another-device).
 
-**From a git clone**
+### From a git clone
 
 ```bash
 git clone https://github.com/Ash-code183/0to1-mission-control
@@ -41,34 +60,84 @@ cd 0to1-mission-control
 bash install.sh --from .
 ```
 
-Then:
+### The guided setup: 12 steps
+
+`0to1 setup` shows one step at a time ("Step 4 of 12"). Five steps are optional. On an optional
+step, press **Enter** to set it up now, **s** to skip it, or **?** to read what it is.
+
+| # | Step | Required | What happens |
+|---|---|---|---|
+| 1 | Machine | yes | Checks Node.js, git, tmux and Claude Code. Prints install hints |
+| 2 | Basics | yes | Laptop or server, your name, your timezone, the dashboard address |
+| 3 | Claude account | yes | Laptop: your normal login. Server: a token from `claude setup-token` |
+| 4 | Autonomy | yes | Let agents work without a click for each action (default: yes) |
+| 5 | Features | yes | Pick the modules. The recommended ones are selected |
+| 6 | Web search | optional | Tavily key (free plan), Exa key, the Obscura fast browser |
+| 7 | Private and cheap models | optional | Venice daily keys, a paid Venice key, or your own endpoint |
+| 8 | Telegram | optional | Control from your phone: bot token, your user ID, the group ID |
+| 9 | Laptop | optional | Laptop bridge and the handoff folder on your desktop |
+| 10 | More models | optional | OpenRouter key, Cursor key |
+| 11 | Start on boot | optional | systemd or launchd |
+| 12 | Finish | yes | Health check, the checklist, the dashboard address, a first chat and a first task |
+
+You can stop at any time. Run `0to1 setup` again and it asks only for what is missing.
+
+**Skipped a step? Finish it later with one command.**
 
 ```bash
-0to1 doctor      # check every part; each problem comes with a fix
-0to1 status      # what is running
-0to1 help        # all commands
+0to1 setup --status        # the checklist: done, skipped, and the command for each open step
+0to1 connect               # every integration with its status
+0to1 connect telegram      # set up one integration now
 ```
+
+Services for `0to1 connect`: `claude`, `tavily`, `exa`, `obscura`, `venice` (alias `cheaptokens`),
+`telegram`, `laptop`, `tailscale`, `openrouter`, `cursor`, `video`, `autostart`.
+
+The full guide, one section per step, with where to get each key and what it costs:
+[docs/ONBOARDING.md](docs/ONBOARDING.md).
+
+## Let your AI agent set it up
+
+A coding agent can do the install for you. Give it this prompt:
+
+```
+Set up 0to1 Mission Control on this machine using AGENTS.md
+(https://github.com/Ash-code183/0to1-mission-control/blob/main/AGENTS.md).
+```
+
+The agent follows [AGENTS.md](AGENTS.md). It never asks you to paste a key into the chat. For
+each key it gives you one command with a hidden prompt, and you type the key there yourself.
+
+## Dashboard tour
+
+| | |
+|---|---|
+| ![Home](docs/img/home.png) **Home.** What needs you, what is running, and the box that starts new work. | ![Model menu](docs/img/new-chat-model-picker.png) **A model per chat.** Your Claude plan, or a private model. |
+| ![Task detail](docs/img/task-detail.png) **Task terminal.** Watch the agent work. Type to it at any time. | ![Diff](docs/img/task-diff.png) **Diff view.** Review the change, comment on lines, send the comments to the agent. |
+| ![Monitor](docs/img/monitor.png) **Monitor.** Every running agent on one screen. | ![Handoffs](docs/img/settings-handoffs.png) **Handoffs.** The steps an agent needs from you, ready to copy. |
+
+Every area in detail, and how to use it from a phone: [docs/DASHBOARD.md](docs/DASHBOARD.md).
 
 ## Modules
 
-Mission Control is a set of modules. Setup turns on the default ones. You can change this at
-any time with `0to1 setup`.
+Mission Control is a set of modules. Step 5 of setup turns on the recommended ones. Change the
+choice at any time with `0to1 setup --reconfigure`.
 
 | Module | What it gives you | Default | Keys it needs |
 |---|---|---|---|
 | `core` | The dashboard: chats, tasks, the model menu, scheduled jobs | always on | Claude token (`claude setup-token`) on a server |
 | `playbook` | Working rules for every agent: verify before "done", stay in scope, plain English | on | none |
 | `roles` | The base prompt for task workers: definition of done, report format | on | none |
-| `tools` | Web search (Tavily, Exa), current library docs (Context7), a browser (Playwright) | on | optional: `TAVILY_API_KEY`, `EXA_API_KEY` |
+| `tools` | Web search (Tavily, Exa), current library docs (Context7), browsers (Playwright; optional Obscura) | on | optional: `TAVILY_API_KEY`, `EXA_API_KEY` |
 | `router` | Pick a model per chat or task: your Claude plan, or another provider | on | optional: one key per provider you add |
-| `private` | Private chats on private models through your own key | on | `VENICE_API_KEY` (or your own endpoint) to use it |
-| `handoffs` | When an agent needs you (login, sudo, payment), it writes a note with exact steps | on | none |
-| `ops` | Health checks and alerts: disk, key expiry, low balance | on | none |
+| `private` | Private chats on private models through your own key | on | a Venice key (daily or paid) or your own endpoint, to use it |
+| `handoffs` | When an agent needs you, it writes a note with exact steps | on | none |
+| `ops` | Health checks and alerts: disk, key expiry, low balance, backups | on | none |
 | `memory` | All chats share one memory; a new chat sees what recent chats did | on | none |
-| `telegram` | Run and watch agents from Telegram: one topic per session, approve buttons | off | `TELEGRAM_BOT_TOKEN` |
+| `telegram` | Run and watch agents from Telegram | off | `TELEGRAM_BOT_TOKEN` |
 | `bridge` | Connects a server install to your laptop: handoff notes, a browser you can see | off | none (SSH key) |
-| `crews-design` | Designer and design-reviewer agents: design every state, audit the build | on | none |
-| `crews-ops` | Skills: plain-English reports, verification gate, second-model review, council, brand, GitHub | on | optional: `CURSOR_API_KEY` |
+| `crews-design` | Designer and design-reviewer agents | on | none |
+| `crews-ops` | Skills: plain-English reports, verification gate, second-model review, brand | on | optional: `CURSOR_API_KEY` |
 | `crews-video` | Ten agents that make brand videos. Downloaded only when you ask | off | `VENICE_API_KEY`; optional: `PEXELS_API_KEY`, `PIXABAY_API_KEY`, `GETXAPI_KEY` |
 
 Every setting and every key: [docs/CONFIG.md](docs/CONFIG.md).
@@ -86,9 +155,11 @@ you ◄── report: conclusion, then a table ◄── reviewer (7 sub-reviewe
 
 - **Local only.** The dashboard listens on `127.0.0.1`. It can start shells, and it has no
   login. Do not bind it to a public address.
-- **Remote access through Tailscale Serve.** Your devices reach it over your private network.
+- **Remote access through Tailscale Serve** or an SSH tunnel. Your devices reach it over your
+  private network.
 - **Secrets stay in one place.** `~/.0to1/secrets/*.env`, mode 0600. Values are never printed.
   A key reaches only the processes that need it (three scopes: `core`, `models`, `tools`).
+- **Keys are typed at a hidden prompt.** Not in a chat, not on a command line, not in a handoff note.
 - **Private mode has an egress guard.** It blocks the Anthropic hosts and logs every host a
   private chat contacts.
 - **Agents ask first.** Deploys, posts, sends and anything that costs money need your yes.
@@ -101,9 +172,20 @@ Read the one-page threat model before you put this on a server: [docs/SECURITY.m
 - No trade execution, and no trading skills.
 - No hosted service. You run it. You own the data.
 
+## Everyday commands
+
+```bash
+0to1 status      # what is running
+0to1 open        # the dashboard address (on a laptop it also opens the browser)
+0to1 doctor      # check every part; each problem comes with a fix
+0to1 help        # all commands
+```
+
 ## Docs
 
-- [Onboarding](docs/ONBOARDING.md): laptop, server, laptop bridge, Telegram, private mode, first task
+- [Onboarding](docs/ONBOARDING.md): the 12 setup steps, every key, first chat and first task
+- [Dashboard tour](docs/DASHBOARD.md): every area, with screenshots
+- [AGENTS.md](AGENTS.md): instructions for an AI agent that installs Mission Control for you
 - [Configuration](docs/CONFIG.md): every setting and every secret
 - [Security](docs/SECURITY.md): threat model and limits
 - [Architecture](docs/ARCHITECTURE.md): how the parts fit, with a diagram
@@ -111,5 +193,6 @@ Read the one-page threat model before you put this on a server: [docs/SECURITY.m
 ## Licence
 
 MIT. Copyright (c) 2026 0to1.space. See [LICENSE](LICENSE).
-The dashboard engine is built from an open-source MIT project. Credits and its licence text are
-in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+Built by [0to1.space](https://0to1.space). The dashboard engine is built from an open-source
+MIT project. Credits and its licence text are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

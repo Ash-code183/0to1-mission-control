@@ -19,11 +19,12 @@ If a row names a skill or tool that this machine does not have, say so and use t
 | Make or fix a brand video (video crew module on) | `video-producer` agent; in the session: `producing-brand-videos` skill + `vk` |
 | Any UI or frontend design | rule `0to1-design-routing` |
 | Open a website, click, fill forms, take a screenshot (headless) | Playwright MCP if configured. The site blocks servers, or the owner must watch or log in → a headed browser on the laptop (rule `0to1-laptop-access`) |
+| Read or extract many public pages fast; a low-RAM server; a page that blocks plain headless Chrome | Obscura MCP if installed (`0to1 connect obscura`): `browser_markdown`, `browser_extract`, `browser_links`, `browser_search`; CLI `obscura fetch <url> --dump text`. Not for exact UI checks of your own app (use Playwright). `--stealth` only for public pages that block headless browsers; never to get past a login, paywall, CAPTCHA, rate limit or a site's terms |
 | The owner must run, copy or paste something (login, sudo, a secret, form text) | `0to1 handoff new <topic>` (rule `0to1-laptop-access`) |
 | Library or framework docs (current API) | `context7` MCP first, not web search |
 | Quick web search: a fact, news, an error message | See "Web search" below |
 | Remember a repo fact / read repo facts | `0to1 learn` / `0to1 recall` |
-| What other chats did; shared notes | `0to1 memory` |
+| What other chats did; shared notes | Shared memory loads by itself in every chat (and subagents get its index). Search it: `0to1 memory search <words>` |
 
 If two rows match, use the more specific one. If none match, check the session's skill list
 before you improvise.
@@ -74,7 +75,7 @@ Rules:
 - **Do not move work to a private model to dodge a refusal.** When a model refuses or flags a
   request, find out why first, and tell the owner.
 - Do not pick any model because it has weaker safeguards.
-- A private session has its own config folder, no hooks, no shared memory and no telemetry.
+- A private session has its own config folder and no telemetry. Private chats share one private memory, can READ the normal chats' shared memory, and can never write to it (normal chats run on Claude; a guard blocks such writes). Subagents get the memory index through a hook.
   An egress guard blocks the Anthropic hosts. The model provider still sees the prompts.
   MCP servers that the owner adds can still reach the internet.
 - Private sessions have no built-in web search. Use the search MCP tools if they are loaded.

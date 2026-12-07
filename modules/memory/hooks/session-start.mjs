@@ -2,7 +2,8 @@
 // SessionStart hook: adds the "Recent chats" roster (and, for task workers, the shared memory index)
 // to a new Claude session. Rules: fast, read-only, and it never fails the session. On any error it
 // prints nothing and exits 0.
-//   node session-start.mjs --kind chat|task [--home <dir>]
+//   node session-start.mjs --kind chat|task [--home <dir>] [--event subagent]
+// --event subagent: the same context for a SubagentStart hook (subagents never load auto memory).
 // Claude Code sends the hook input as JSON on stdin (we use `cwd`).
 import fs from 'node:fs';
 import os from 'node:os';
@@ -31,8 +32,9 @@ try {
   } catch { /* defaults */ }
 
   const { buildContext, hookOutput } = await import('../lib/roster.mjs');
-  const text = buildContext({ home, kind, cwd: input.cwd || process.cwd(), roster });
-  if (text) process.stdout.write(JSON.stringify(hookOutput(text)) + '\n');
+  const subagent = arg('--event') === 'subagent';
+  const text = buildContext({ home, kind, cwd: input.cwd || process.cwd(), roster, subagent });
+  if (text) process.stdout.write(JSON.stringify(hookOutput(text, subagent ? 'SubagentStart' : 'SessionStart')) + '\n');
 } catch {
   /* never fail the session */
 }
